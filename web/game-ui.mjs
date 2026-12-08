@@ -39,8 +39,6 @@ export class GameInterface {
   this.hero=document.createElement('div');this.hero.className='scene-hero';this.heroCanvas=document.createElement('canvas');this.heroCanvas.className='scene-art';this.heroCanvas.setAttribute('role','img');this.hero.append(this.heroCanvas);
   this.message=document.createElement('div');this.message.className='scene-message';this.message.setAttribute('role','article');this.textCanvas=document.createElement('canvas');this.textCanvas.className='scene-text';this.textCanvas.setAttribute('aria-hidden','true');this.message.append(this.textCanvas);
   this.actions=document.createElement('div');this.actions.className='scene-actions';this.footer=document.createElement('nav');this.footer.className='scene-footer';this.footer.setAttribute('aria-label','Навигация');this.shell.append(head,this.hero,this.message,this.actions,this.footer);this.element.append(this.backdrop,this.shell);document.body.append(this.element);
-  this.homeSupportButton=document.createElement('button');this.homeSupportButton.id='home-support';this.homeSupportButton.type='button';this.homeSupportButton.disabled=true;
-  document.body.append(this.homeSupportButton);this.art.decorate(this.homeSupportButton,'SUPPORT',{disabled:true});
   dragScroll(this.actions);dragScroll(this.message);this.bindDialogTap();
   this.observer=new ResizeObserver(()=>{this.paintKey='';this.heroPaintKey='';if(this.hero)this.hero.style.cssText='';this.element.dataset.artLocked='false';this.drawCaption();this.drawMessage();this.resizeLockedArt();});this.observer.observe(this.element);this.observer.observe(this.message);this.removeLanguageListener=this.art.language?.onChange(()=>this.languageChanged());this.removePlatformListener=platform?.subscribe(()=>this.refreshPlatform());this.showHome();
  }
@@ -73,7 +71,7 @@ export class GameInterface {
   this.clear('platform','FILES & OFFLINE');this.displayed='platform';this.actions.classList.add('platform-grid');
   this.downloadButton=this.button('DOWNLOAD SAVE',()=>this.exportFile(),{id:'download-save',disabled:true}).button;
   this.button('LOAD SAVE FILE',()=>pickSaveFile(file=>this.importFile(file)),{id:'upload-save'});
-  this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
+  this.updateNotice='';this.updateButton=this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
   this.button('SOURCE CODE',()=>this.platform.openSource(),{id:'source-code'});
   this.backButton(()=>this.closePlatform());this.refreshPlatform();this.prepareSaveFile();
  }
@@ -86,14 +84,31 @@ export class GameInterface {
   if(this.view!=='platform')return;
   let status=s.status==='ready'?'OFFLINE GAME READY.':s.status==='downloading'?'DOWNLOADING OFFLINE GAME...':s.status==='error'?'OFFLINE DOWNLOAD FAILED. TRY AGAIN.':'USE UPDATE GAME TO DOWNLOAD THE OFFLINE COPY.';
   status=this.art.displayText(status)+(s.status==='downloading'&&s.total?' '+s.loaded+' / '+s.total:'');
-  const update=s.updateAvailable||s.restartRequired?this.art.displayText('UPDATE READY.'):'';
-  this.liveText=false;this.messageText=[this.platformNotice,update,status].filter((text,index,all)=>text&&all.indexOf(text)===index).join('\n\n');this.message.hidden=false;this.element.dataset.hasMessage='true';this.drawMessage();
+  const update=s.updateAvailable?this.art.displayText('UPDATE READY.'):'';
+  this.liveText=false;this.messageText=[this.updateNotice&&this.art.displayText(this.updateNotice),this.platformNotice,update,status].filter((text,index,all)=>text&&all.indexOf(text)===index).join('\n\n');this.message.hidden=false;this.element.dataset.hasMessage='true';this.drawMessage();
  }
- updateGame(){
+ async updateGame(){
   if(this.busy||this.pendingScreen||this.fileBusy||this.fileImportInProgress)return;
-  const saved=this.saveCurrent(true);
-  if(!this.demoMode&&!this.trainingMode&&this.state?.activeRunArmed&&!saved){this.tell(this.art.displayText('COULD NOT SAVE. UPDATE CANCELLED.'));return;}
-  return this.platform.updateGame();
+  const {button,view}=this.updateButton;
+  if(button.disabled)return;
+  button.disabled=true;view.update('UPDATE GAME',{disabled:true});
+  this.updateNotice='CHECKING FOR UPDATES...';this.refreshPlatform();
+  try{
+   const current=await this.platform.isCurrentGameVersion();
+   if(!button.isConnected)return;
+   if(current){this.updateNotice='YOU HAVE THE LATEST VERSION.';return;}
+   if(this.busy||this.pendingScreen||this.curtain.active||this.dialog.active||this.fileBusy||this.fileImportInProgress)return;
+   const saved=this.saveCurrent(true);
+   if(!this.demoMode&&!this.trainingMode&&this.state?.activeRunArmed&&!saved){this.updateNotice='COULD NOT SAVE. UPDATE CANCELLED.';return;}
+   this.platform.updateGame();
+  }catch{
+   if(button.isConnected)this.updateNotice='COULD NOT CHECK FOR UPDATES. CHECK YOUR CONNECTION AND TRY AGAIN.';
+  }finally{
+   if(button.isConnected){
+    if(this.updateNotice==='CHECKING FOR UPDATES...')this.updateNotice='';
+    button.disabled=false;view.update('UPDATE GAME',{disabled:false});this.refreshPlatform();
+   }
+  }
  }
  async prepareSaveFile(){
   const token=this.preparingSaveToken=(this.preparingSaveToken||0)+1;this.preparedSave=null;
@@ -149,9 +164,9 @@ export class GameInterface {
   const view=this.art.decorate(b,label,options);this.bound.push(view);if(action)b.addEventListener('click',e=>{e.stopPropagation();if(this.busy||this.dialog?.active||this.curtain.active||this.pendingScreen&&!options.allowPending)return;view.pulse?.();this.resumeAudio();if(options.feedback!==false)this.uiSound();action();});return {button:b,view};
  }
  clear(view,title){
-  this.supportButton?.remove();this.supportButton=null;
+  this.introButton?.remove();this.introButton=null;
   for(const b of this.bound)b.dispose();this.bound=[];this.optionViews.clear();this.actions.replaceChildren();this.footer.replaceChildren();this.actions.hidden=false;this.footer.hidden=false;this.actions.removeAttribute('style');this.actions.className='scene-actions';this.view=view;if(this.isReady())this.Module._dune_web_frontend_hold?.(view==='native'?0:1);this.element.dataset.view=view;this.element.hidden=false;this.title=title;
-  const accessibleTitle=this.art.displayText?.(title||'DUNE')||title||'DUNE';this.heroCanvas.setAttribute('aria-label',accessibleTitle);this.caption.setAttribute('aria-label',accessibleTitle);this.messageText='';this.liveText=false;this.message.hidden=true;this.element.dataset.hasMessage='false';this.element.dataset.dialog='false';this.element.dataset.optionsLayout='false';this.element.dataset.timeline='false';this.element.dataset.story='false';this.element.dataset.terminal='false';this.element.dataset.ready='true';this.homeSupportButton.hidden=view!=='home';this.paintKey='';this.heroPaintKey='';if(this.hero)this.hero.style.cssText='';this.element.dataset.artLocked='false';this.drawCaption();
+  const accessibleTitle=this.art.displayText?.(title||'DUNE')||title||'DUNE';this.heroCanvas.setAttribute('aria-label',accessibleTitle);this.caption.setAttribute('aria-label',accessibleTitle);this.messageText='';this.liveText=false;this.message.hidden=true;this.element.dataset.hasMessage='false';this.element.dataset.dialog='false';this.element.dataset.optionsLayout='false';this.element.dataset.timeline='false';this.element.dataset.story='false';this.element.dataset.terminal='false';this.element.dataset.ready='true';this.paintKey='';this.heroPaintKey='';if(this.hero)this.hero.style.cssText='';this.element.dataset.artLocked='false';this.drawCaption();
  }
  backButton(action=()=>this.back(),options={}){this.button('BACK',action,{back:true,ariaLabel:'Назад',allowPending:true,...options},this.footer);}
  cancelTrainingLoad(){const p=this.pendingScreen;if(p?.training&&p.reject){p.reject(Error('Training loading cancelled'));p.reject=null;}}
@@ -165,7 +180,7 @@ export class GameInterface {
   if(slot||this.store.legacy())this.button('CONTINUE',()=>this.confirmContinue(slot),{id:'continue-campaign',ariaLabel:'Продолжить игру'});
   this.button('NEW CAMPAIGN',()=>this.front(()=>this.showHouses()),{id:'new-campaign',ariaLabel:'Выбрать фракцию и миссию'});
   this.button('OPTIONS',()=>this.openOptions(),{id:'open-options',ariaLabel:'Настройки'});
-  if(this.rewindIntro)this.button('INTRO',()=>this.replayIntro(),{id:'replay-intro',feedback:false});
+  if(this.rewindIntro)this.introButton=this.button('INTRO',()=>this.replayIntro(),{id:'replay-intro',feedback:false},this.shell).button;
   this.refreshPlatform();
  }
  async replayIntro(){
@@ -186,7 +201,7 @@ export class GameInterface {
   try{
    await Promise.all([this.curtain.cover(),this.startEngine(),this.prepareTutorial()]);
    if(token!==this.sequence)return;
-   this.view='tutorial-guide';this.element.hidden=true;this.homeSupportButton.hidden=true;this.building.update({active:false});this.tutorial.show(0);this.busy=false;this.curtain.reveal();
+   this.view='tutorial-guide';this.element.hidden=true;this.building.update({active:false});this.tutorial.show(0);this.busy=false;this.curtain.reveal();
   }catch(e){if(token!==this.sequence)return;this.tell('Не удалось открыть обучение: '+e.message);this.busy=false;if(this.tutorialReturn)this.restoreTutorialOrigin();else this.showHome();this.curtain.reveal();}
  }
  restoreTutorialOrigin(){
@@ -255,7 +270,7 @@ export class GameInterface {
    this.pendingScreen.awaitingCover=false;
    if(!pending.training&&!(this.trainingMode&&this.tutorial?.practice&&pending.kind==='route'&&['pause','map'].includes(pending.target)))this.tutorial?.hide();
    await this.startEngine();if(token!==this.sequence){releaseHold();return;}
-   this.view='native';this.Module._dune_web_frontend_hold?.(0);this.homeSupportButton.hidden=true;this.lastNativeKey='';this.tryPending();
+   this.view='native';this.Module._dune_web_frontend_hold?.(0);this.lastNativeKey='';this.tryPending();
    releaseHold();
   }catch(e){releaseHold();this.failNative(pending,e);}
  }
@@ -415,7 +430,7 @@ export class GameInterface {
   record.finished=true;this.building.holdFrame=false;
   if(s.transitionTarget==='building'&&building?.frame?.ready){this.building.update(building);this.displayed='building';}
   else{this.building.update({active:false});this.displayed='map';}
-  this.element.hidden=true;this.homeSupportButton.hidden=true;this.waitingForFrame=false;this.revealAfterPaint=true;return true;
+  this.element.hidden=true;this.waitingForFrame=false;this.revealAfterPaint=true;return true;
  }
  showCompletedTransition(s){
   if(this.completionTransition)return;
@@ -434,7 +449,7 @@ export class GameInterface {
   if(this.handleBuildingTransition(s,building))return;
   const buildingRefresh=this.view==='native'&&s.scene==='building'&&!this.pendingScreen&&this.building.active&&building?.active;
   this.building.update(buildingReady?building:buildingRefresh?{...building,frame:{...building.frame,ready:false}}:{active:false});
-  if(this.view!=='native'){this.homeSupportButton.hidden=this.view!=='home';return;}
+  if(this.view!=='native')return;
   const p=this.pendingScreen;if(p){try{this.tryPending();}catch(e){this.failNative(p,e);return;}
    if(p.kind==='frontend'&&!this.syncFrontendPreferences(p,s))return;
    if(!this.matchesPending(p,s))return;this.pendingScreen=null;this.busy=false;this.nativeBusy=false;this.lastNativeKey='';this.waitingForFrame=true;p.onReady?.();
@@ -452,7 +467,7 @@ export class GameInterface {
    if(!this.curtain.active){this.cancelGesture();this.curtain.cover({instant:true,loading:false});}
    this.waitingForFrame=true;return;
   }
-  if(s.battlePresentation){this.artLock=null;this.element.hidden=true;this.homeSupportButton.hidden=true;this.displayed='map';this.waitingForFrame=false;if(this.curtain.active)this.revealAfterPaint=true;return;}
+  if(s.battlePresentation){this.artLock=null;this.element.hidden=true;this.displayed='map';this.waitingForFrame=false;if(this.curtain.active)this.revealAfterPaint=true;return;}
   if(s.scene==='building'&&!this.building.active){if(!this.waitingForFrame&&!this.curtain.active)this.curtain.cover({instant:this.element.hidden});this.waitingForFrame=true;return;}
   // A fast native loader may finish between polls. If its first observed map
   // is still unready, mask it immediately rather than fading out map pixels
@@ -467,7 +482,7 @@ export class GameInterface {
   if(s.scene==='password'){this.mainMenu({house:validHouse(s.houseId)?s.houseId:this.selectedHouse});return;}
   if(s.scene==='main'||s.scene==='title'||s.scene==='boot'){this.showHome();this.curtain.reveal();return;}
   if(s.scene==='house'&&!s.pending){this.showHouses();this.curtain.reveal();return;}
-  if(s.scene==='map'&&ready(s)||this.building.active){this.element.hidden=true;this.homeSupportButton.hidden=true;const next=this.building.active?'building':'map';if(next!==this.displayed){if(!this.curtain.active)this.curtain.cover({instant:true});this.displayed=next;this.revealAfterPaint=true;}else if(this.waitingForFrame)this.revealAfterPaint=true;this.waitingForFrame=false;return;}
+  if(s.scene==='map'&&ready(s)||this.building.active){this.element.hidden=true;const next=this.building.active?'building':'map';if(next!==this.displayed){if(!this.curtain.active)this.curtain.cover({instant:true});this.displayed=next;this.revealAfterPaint=true;}else if(this.waitingForFrame)this.revealAfterPaint=true;this.waitingForFrame=false;return;}
   const next=s.scene;if(!SEQUENCE.has(next)&&next!==this.displayed&&!this.curtain.active)this.curtain.cover();this.showNative(s);this.displayed=next;if(presentationReady(s)&&(this.waitingForFrame||this.curtain.active))this.revealAfterPaint=true;this.waitingForFrame=false;
  }
  resizeLockedArt(){
@@ -502,9 +517,6 @@ export class GameInterface {
     this.button('LANGUAGES',()=>this.openLanguages(),{...opts,id:'open-languages',feedback:true});
     this.button('HOW TO PLAY?',()=>this.openControls(),{...opts,id:'open-controls',feedback:true});
     if(this.platform)this.button('FILES & OFFLINE',()=>this.openPlatform(),{...opts,id:'open-platform',feedback:true});
-    if(scene==='options'&&!s.optionsInGame&&this.platform){
-     this.supportButton=this.button('SUPPORT',null,{id:'open-support',disabled:true},this.shell).button;
-    }
     if(scene==='pause'){this.button('RESTART',()=>this.restartMission(),{...opts,id:'restart-mission',ariaLabel:'Начать текущую миссию заново'});this.button('MAIN MENU',()=>this.confirmMainMenu(),{...opts,id:'main-menu',ariaLabel:'Главное меню'});}
     this.backButton(()=>scene==='pause'?this.requestRoute('map'):this.mainMenu(),{feedback:true,disabled:pending});
     // Browser capabilities change through their own events, not native polls.

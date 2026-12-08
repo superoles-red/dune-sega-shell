@@ -20,6 +20,7 @@ const READY_URL = canonical('__offline_ready__');
 const CLIENT_VERSIONS_URL = canonical('__offline_client_versions__');
 const UPDATE_PAGE = new URL('update.html', SCOPE).pathname;
 const UPDATE_SCRIPT = new URL('update-game.mjs', SCOPE).pathname;
+const RELEASE_PATH = new URL('release.json', SCOPE).pathname;
 const gameProfiles = new Map();
 function localGameProfile(version, shellCache) {
   if (!gameProfiles.has(version)) gameProfiles.set(version, (async () => {
@@ -273,9 +274,9 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== SCOPE.origin) return;
-  // A stable recovery URL must escape even an obsolete coherent package.
-  // These two small files are intentionally network-only and never precached.
-  if (url.pathname === UPDATE_PAGE || url.pathname === UPDATE_SCRIPT) return;
+  // Recovery and explicit release checks must reach the network, even from
+  // a window pinned to an earlier coherent package.
+  if (url.pathname === UPDATE_PAGE || url.pathname === UPDATE_SCRIPT || url.pathname === RELEASE_PATH) return;
   if (request.mode !== 'navigate' && event.clientId && url.pathname.startsWith(SCOPE.pathname)) {
     event.respondWith((async () => {
       const state = await clientVersions(), version = state.clientVersions[event.clientId] || state.previousVersion || VERSION;

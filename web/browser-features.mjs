@@ -64,6 +64,23 @@ export class BrowserFeatures {
   this.updateCheck=Promise.resolve().then(()=>r.update()).catch(()=>{/* Keep the verified offline copy when the network fails. */}).finally(()=>{this.updateCheck=null;this.emit();});
   return this.updateCheck;
  }
+ async isCurrentGameVersion(){
+  if(this.nav?.onLine===false)throw Error('offline');
+  const url=new URL('./release.json',this.win.location.href);
+  const controller=new AbortController(),timeout=this.win.setTimeout(()=>controller.abort(),10000);
+  let release;
+  try{
+   const response=await this.win.fetch(url,{cache:'no-store',signal:controller.signal});
+   if(!response.ok)throw Error('release-unavailable');
+   release=await response.json();
+   if(release?.version!==1||typeof release.buildId!=='string'||!/^[a-f0-9]{64}$/.test(release.buildId))throw Error('invalid-release');
+  }finally{this.win.clearTimeout(timeout);}
+  const registration=await this.nav?.serviceWorker?.getRegistration?.('./');
+  if(!registration?.active)return false;
+  const {version,clientVersion}=await this.confirmOffline(registration.active);
+  // An active worker can still be serving an older, pinned game window.
+  return (clientVersion||version)===release.buildId;
+ }
  updateGame({automatic=false}={}){this.win.location.assign(automatic?'./update.html?auto=1&v=20261113-feedback':'./update.html');}
  async fullscreen(){
   // Invoke the actual API synchronously in the click's user activation.
@@ -121,7 +138,7 @@ export class BrowserFeatures {
    const timeout=setTimeout(()=>finish(Error('offline-status-timeout')),10000);
    channel.port1.onmessage=({data})=>{
     if(data?.type!=='DUNE_OFFLINE_PROGRESS'||data.status!=='ready'||!Number.isSafeInteger(data.total)||data.total<1||data.loaded!==data.total||typeof data.version!=='string'||!data.version.length)return finish(Error('offline-package-incomplete'));
-    const {loaded,total,bytes,totalBytes,version}=data;finish(null,{loaded,total,bytes,totalBytes,version});
+    const {loaded,total,bytes,totalBytes,version,clientVersion}=data;finish(null,{loaded,total,bytes,totalBytes,version,clientVersion});
    };
    try{worker.postMessage({type:'DUNE_OFFLINE_STATUS'},[channel.port2]);}catch(error){finish(error);}
   });

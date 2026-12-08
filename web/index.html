@@ -6,7 +6,7 @@
 #install-gate{position:fixed;inset:0;z-index:90;background:#000;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));color:#fff;font:16px/1.45 monospace;text-align:center}
 #install-gate [hidden],#install-gate[hidden],#package-gate[hidden]{display:none}
 #package-gate{position:fixed;inset:0;z-index:90;background:#17100d;display:grid;place-items:safe center;
- overflow:auto;padding:max(24px,env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom,0px));text-align:center;font:16px/1.45 system-ui,sans-serif}
+ overflow:auto;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(24px + var(--dune-menu-bottom,env(safe-area-inset-bottom,0px))) max(20px,env(safe-area-inset-left));text-align:center;font:16px/1.45 system-ui,sans-serif}
 #package-gate>div{display:grid;justify-items:center;gap:16px;width:min(100%,340px)}
 #package-gate img{width:84px;height:84px;border-radius:18px}
 #package-gate h1,#package-gate p{margin:0}
@@ -18,7 +18,7 @@
 #install-gate h1,#install-gate p{margin:0}
 #install-gate h1{font-size:22px}
 #install-application{padding:8px 20px;background:#9393b6;border:2px outset #ddd;color:#000;font:bold 15px monospace;min-height:48px}
-#launch{z-index:90;justify-items:center;align-content:center;gap:20px;padding:24px;isolation:isolate;background:#000;font:14px monospace;letter-spacing:1px}
+#launch{z-index:90;justify-items:center;align-content:safe center;overflow:auto;gap:20px;padding:24px;padding-bottom:calc(24px + var(--dune-menu-bottom,env(safe-area-inset-bottom,0px)));isolation:isolate;background:#000;font:14px monospace;letter-spacing:1px}
 #launch .boot-logo{width:min(320px,75vw);height:auto;image-rendering:pixelated;margin:0 0 12px}
 #launch h1,#launch p{margin:0;text-align:center;font:14px monospace;color:#fff}
 #launch canvas{display:block;max-width:calc(100vw - 40px);height:auto;image-rendering:pixelated}
@@ -27,9 +27,10 @@
 #boot-fill{display:block;height:100%;width:0;background:#00b600}
 .boot-indeterminate #boot-fill{width:32%;animation:boot-progress 1.3s ease-in-out infinite alternate}
 #launch #boot-retry{margin:0;padding:12px 24px;background:#9393b6;border:2px outset #ddd;color:#000;font:14px monospace;min-height:48px}
+@media(max-height:420px){#launch{gap:12px}#launch .boot-logo{width:min(160px,42dvh);margin:0}}
 @keyframes boot-progress{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
 @media(prefers-reduced-motion:reduce){.boot-indeterminate #boot-fill{animation:none;width:100%;opacity:.5}}
-</style><link rel="stylesheet" href="modern-ui.css?v=20261113-feedback" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"><link rel="stylesheet" href="scene-flow.css?v=20261123-install-first" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"></head><body>
+</style><link rel="stylesheet" href="modern-ui.css?v=20261208-menu" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"><link rel="stylesheet" href="scene-flow.css?v=20261208-menu" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"></head><body>
 <canvas id="canvas" tabindex="0" aria-label="Оригинальная Dune Sega USA"></canvas>
 <div id="launch" data-boot-state="loading" role="status" aria-live="polite">
 <img class="boot-logo" src="./icons/dune-192.png?v=3" width="192" height="192" alt="Dune — The Battle for Arrakis">
