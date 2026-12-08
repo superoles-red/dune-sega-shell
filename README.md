@@ -5,7 +5,7 @@ player's personal ZIP supplies the verified, prebuilt game and its resources.
 The shell keeps those files on the device, separate from shell updates.
 
 On iPhone, open the site in Safari and add it to the Home Screen. Open that
-icon while online and choose your Dune Sega ZIP once in Files. Installed
+icon while online and choose `Dune Sega.zip` once in Files. Installed
 copies can run offline. Use **Options → Files & Offline → Load Save File** to
 restore a save exported from the prior Dune Sega build. To retry a package
 import, reopen the install URL with `?package=replace`.
@@ -23,7 +23,7 @@ that checkout and run its `tools/build.sh` with Emscripten 3.1.74. The package
 command verifies each file against the current profile.
 
 ```sh
-python3 tools/build.py package /path/to/dune-source/web "/path/to/Dune Sega — оверскан.zip"
+python3 tools/build.py package /path/to/dune-source/web "/path/to/Dune Sega.zip"
 ```
 
 See the [credits](web/CREDITS.txt) and [licenses](web/licenses/README.txt).

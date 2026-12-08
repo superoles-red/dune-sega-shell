@@ -85,7 +85,7 @@ export function mountPackageGate({profile,language,onReady}){
  const ru=language==='ru';
  title.textContent=ru?'Добавить «Дюну»':'Add Dune';
  button.textContent=ru?'Выбрать ZIP':'Choose ZIP';
- status.textContent=ru?'Выбери «Dune Sega — оверскан.zip» из iCloud Drive или «Файлов».':'Choose “Dune Sega — оверскан.zip” from iCloud Drive or Files.';
+ status.textContent=ru?'Выбери Dune Sega.zip из iCloud Drive или «Файлов».':'Choose Dune Sega.zip from iCloud Drive or Files.';
  gate.hidden=false;
  button.onclick=()=>picker.click();
  picker.onchange=async()=>{
