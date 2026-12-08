@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dune - The Battle for Arrakis"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icons/dune-180.png"><title>Dune - The Battle for Arrakis</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;color:#ddd;font:13px Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y}#canvas{display:block;width:100%!important;height:100%!important;object-fit:contain;image-rendering:pixelated;outline:none;touch-action:none;user-select:none;-webkit-user-select:none}button{font:inherit;color:#e2e2de;background:#191b1de0;border:1px solid #8b8b8488;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}button:hover{background:#343638e8}button:focus-visible{outline:2px solid #fff;outline-offset:3px}.game-control{width:48px;height:48px;display:grid;place-items:center;border-radius:5px;box-shadow:0 2px 5px #0008}.game-control svg{width:27px;height:27px}#native-menu{position:fixed;z-index:10;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));font-size:24px;line-height:1}#context-actions{position:fixed;z-index:10;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:none}#context-actions button{pointer-events:auto;display:flex;justify-content:center;align-items:center;gap:9px;min-width:112px;width:auto;height:56px;padding:0 14px;font-size:14px;font-weight:600}#native-action{min-width:140px!important}#context-actions .action-label{white-space:nowrap}#context-actions svg{width:25px;height:25px;flex:none}#context-actions[hidden],#native-action[hidden],#target-confirm[hidden],#target-cancel[hidden]{display:none}#native-action[data-action="confirm-devastator"]{color:#efd6b0}body.dragging #canvas{cursor:grabbing}body.placing #canvas{cursor:grabbing}#launch{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#000;z-index:20;touch-action:none}#launch[hidden]{display:none}h1{font:24px Georgia,serif;font-weight:400;margin:0 0 12px}#launch small{color:#888;letter-spacing:2px;font-size:10px}#launch button{margin:28px auto 0;padding:12px 32px;touch-action:manipulation}#status{color:#aaa;margin-top:16px}#message{position:fixed;bottom:max(68px,calc(env(safe-area-inset-bottom) + 68px));left:10px;max-width:calc(100% - 20px);background:#111e;padding:7px 10px;color:#ddd;font-size:12px;pointer-events:none;z-index:11}#message:empty{display:none}@media(pointer:coarse){.game-control{width:52px;height:52px}#context-actions button{height:60px}}@media(max-width:360px){#context-actions{gap:8px}#context-actions button{min-width:96px;padding:0 9px;font-size:13px}#native-action{min-width:124px!important}}
+
+#install-gate{position:fixed;inset:0;z-index:90;background:#000;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));color:#fff;font:16px/1.45 monospace;text-align:center}
+#install-gate [hidden],#install-gate[hidden],#package-gate[hidden]{display:none}
+#package-gate{position:fixed;inset:0;z-index:90;background:#17100d;display:grid;place-items:safe center;
+ overflow:auto;padding:max(24px,env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom,0px));text-align:center;font:16px/1.45 system-ui,sans-serif}
+#package-gate>div{display:grid;justify-items:center;gap:16px;width:min(100%,340px)}
+#package-gate img{width:84px;height:84px;border-radius:18px}
+#package-gate h1,#package-gate p{margin:0}
+#package-gate h1{font-size:24px;color:#ffd99b}
+#package-gate button{min-height:48px;padding:0 24px;border:1px solid #f7bc73;border-radius:5px;background:#7b431f;color:#fff;font:inherit}
+#package-gate button:disabled{opacity:.65}
+#install-gate>div{margin:auto 0;width:min(100%,440px);display:grid;justify-items:center;gap:16px}
+#install-gate img{width:min(240px,75vw);height:auto;image-rendering:pixelated}
+#install-gate h1,#install-gate p{margin:0}
+#install-gate h1{font-size:22px}
+#install-application{padding:8px 20px;background:#9393b6;border:2px outset #ddd;color:#000;font:bold 15px monospace;min-height:48px}
+#launch{z-index:90;justify-items:center;align-content:center;gap:20px;padding:24px;isolation:isolate;background:#000;font:14px monospace;letter-spacing:1px}
+#launch .boot-logo{width:min(320px,75vw);height:auto;image-rendering:pixelated;margin:0 0 12px}
+#launch h1,#launch p{margin:0;text-align:center;font:14px monospace;color:#fff}
+#launch canvas{display:block;max-width:calc(100vw - 40px);height:auto;image-rendering:pixelated}
+#launch [hidden]{display:none!important}.boot-accessible{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0);white-space:nowrap}
+#boot-progress{width:min(256px,70vw);height:8px;background:#242442;border:1px solid #9393b6;overflow:hidden}
+#boot-fill{display:block;height:100%;width:0;background:#00b600}
+.boot-indeterminate #boot-fill{width:32%;animation:boot-progress 1.3s ease-in-out infinite alternate}
+#launch #boot-retry{margin:0;padding:12px 24px;background:#9393b6;border:2px outset #ddd;color:#000;font:14px monospace;min-height:48px}
+@keyframes boot-progress{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
+@media(prefers-reduced-motion:reduce){.boot-indeterminate #boot-fill{animation:none;width:100%;opacity:.5}}
+</style><link rel="stylesheet" href="modern-ui.css?v=20261113-feedback" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"><link rel="stylesheet" href="scene-flow.css?v=20261123-install-first" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"></head><body>
+<canvas id="canvas" tabindex="0" aria-label="Оригинальная Dune Sega USA"></canvas>
+<div id="launch" data-boot-state="loading" role="status" aria-live="polite">
+<img class="boot-logo" src="./icons/dune-192.png" width="192" height="192" alt="Dune — The Battle for Arrakis">
+<h1 id="boot-label">LOADING DUNE</h1><canvas id="boot-heading" hidden aria-hidden="true"></canvas>
+<p id="boot-text">PREPARING GAME</p><canvas id="boot-bitmap" hidden aria-hidden="true"></canvas>
+<div id="boot-progress" class="boot-indeterminate" role="progressbar" aria-label="Original graphics"><span id="boot-fill"></span></div>
+<button id="boot-retry" hidden>TRY AGAIN</button><button id="start" hidden>Запустить игру</button><p id="status" class="boot-accessible"></p>
+</div>
+<main id="install-gate" hidden>
+<div>
+<img src="./icons/dune-192.png" width="192" height="192" alt="Dune — The Battle for Arrakis">
+<h1>INSTALL DUNE</h1>
+<button id="install-application" type="button" hidden>INSTALL GAME</button>
+<p id="install-hint" aria-live="polite"></p>
+<p id="install-open">Open Dune from its icon to play.</p>
+</div>
+</main>
+<section id="package-gate" aria-labelledby="package-title" hidden>
+ <div>
+  <img src="./icons/dune-192.png" width="84" height="84" alt="">
+  <h1 id="package-title">Add Dune</h1>
+  <button type="button">Choose ZIP</button>
+  <input type="file" accept=".zip,application/zip" hidden>
+  <p role="status"></p>
+ </div>
+</section>
+<button id="native-menu" class="game-control" hidden aria-label="Пауза — меню игры (Start)" title="Пауза — оригинальное меню игры">⋯</button>
+<button id="global-fullscreen" class="game-control" hidden aria-label="FULL SCREEN" title="Full screen"></button>
+<div id="context-actions" role="group" aria-label="Действия выбранного объекта" hidden>
+<button id="target-cancel" class="game-control" aria-label="Reset target" hidden></button>
+<button id="target-confirm" class="game-control" aria-label="Confirm target" hidden></button>
+<button id="native-action" class="game-control" aria-label="Действие оригинальной кнопки B" title="Действие оригинальной кнопки B" hidden></button>
+</div>
+<div id="message" role="status"></div>
+<output id="native-state" hidden></output><output id="camera-state" hidden></output><output id="selection-state" hidden></output><output id="gesture-state" hidden></output><output id="layout-state" hidden></output><output id="menu-state" hidden></output>
+<output id="target-state" hidden></output>
+<output id="campaign-state" hidden></output><output id="building-ui-state" hidden></output><output id="interface-state" hidden></output>
+<!-- BEGIN GENERATED STARTUP -->
+<script>
+// This tiny classic script is embedded in the first HTML response. It does not
+// wait for modules, game code, network fonts or the original engine to run.
+(()=>{
+ const panel=document.getElementById('launch'),label=document.getElementById('boot-label'),heading=document.getElementById('boot-heading'),text=document.getElementById('boot-text'),canvas=document.getElementById('boot-bitmap'),bar=document.getElementById('boot-progress'),fill=document.getElementById('boot-fill'),retry=document.getElementById('boot-retry');
+ if(!panel||!text)return;
+ panel.dataset.startedMs=String(Math.round(window.performance?.now?.()||0));
+ let russian=false;try{russian=localStorage.getItem('dune-sega-language-v1')==='ru';}catch{}
+ const words=russian?{loading:'ЗАГРУЗКА DUNE',catalogue:'ПОДГОТОВКА ГРАФИКИ',interface:'ПОДГОТОВКА ИНТЕРФЕЙСА',graphics:'ГРАФИКА',offline:'ЗАГРУЗКА ДЛЯ ИГРЫ БЕЗ СЕТИ',engine:'ПОДГОТОВКА ИГРЫ',error:'НЕ УДАЛОСЬ ЗАГРУЗИТЬ ИГРУ',retry:'ПОВТОРИТЬ',connection:'ПРОВЕРЬТЕ ПОДКЛЮЧЕНИЕ И ПОВТОРИТЕ ПОПЫТКУ'}:{loading:'LOADING DUNE',catalogue:'PREPARING GRAPHICS',interface:'PREPARING INTERFACE',graphics:'GRAPHICS',offline:'DOWNLOADING OFFLINE GAME',engine:'PREPARING GAME',error:'COULD NOT LOAD THE GAME',retry:'TRY AGAIN',connection:'CHECK YOUR CONNECTION AND TRY AGAIN'};
+ let complete=false,failed=false,frame=0,styles;
+ const set=value=>{if(!complete)text.textContent=value;};
+ label.textContent=words.loading;retry.textContent=words.retry;set(words.catalogue);
+ retry.addEventListener('click',()=>location.reload());
+ const api=window.duneStartup={
+  stylesReady(){
+   if(styles)return styles;
+   const links=[...document.querySelectorAll('link[data-ui-style]')];
+   if(!failed&&links.some(link=>link.dataset.uiStyle==='pending'))set(words.interface);
+   styles=new Promise((resolve,reject)=>{
+    let done=false,timer;
+    const finish=error=>{if(done)return;done=true;if(timer)clearTimeout(timer);for(const link of links){link.removeEventListener('load',check);link.removeEventListener('error',check);}if(error){api.fail();reject(error);}else resolve();};
+    const check=()=>{
+     if(links.some(link=>link.dataset.uiStyle==='error'))return finish(Error('Interface stylesheet failed to load'));
+     if(links.every(link=>link.dataset.uiStyle==='ready'))finish();
+    };
+    for(const link of links){link.addEventListener('load',check);link.addEventListener('error',check);}
+    check();if(!done)timer=setTimeout(()=>finish(Error('Interface stylesheet load timed out')),15000);
+   });
+   return styles;
+  },
+  progress({stage,loaded=0,total=0}={}){
+   if(complete||failed)return;
+   set(stage==='offline'?words.offline+(total?' '+loaded+' / '+total:''):stage==='graphics'&&total?words.graphics+' '+loaded+' / '+total:words.catalogue);
+   if(total){bar.setAttribute('aria-valuenow',String(loaded));bar.setAttribute('aria-valuemax',String(total));fill.style.width=(loaded/total*100)+'%';bar.classList.remove('boot-indeterminate');}
+  },
+  engine(){if(!complete&&!failed&&bar.classList.contains('boot-indeterminate'))set(words.engine);},
+  legacy(){
+   panel.dataset.bootState='legacy';document.getElementById('start').hidden=false;bar.hidden=true;complete=true;canvas.hidden=true;heading.hidden=true;
+   label.classList.remove('boot-accessible');text.classList.remove('boot-accessible');text.textContent='SEGA GENESIS · USA';
+  },
+  finish(){if(failed)return;complete=true;panel.dataset.readyMs=String(Math.round(window.performance?.now?.()||0));if(frame)cancelAnimationFrame(frame);frame=0;panel.hidden=true;},
+  fail(){if(complete)return;failed=true;panel.dataset.bootState='error';label.textContent=words.error;set(words.connection);bar.hidden=true;retry.hidden=false;},
+ };
+ window.addEventListener('error',event=>{if(!complete&&(event.target?.tagName==='SCRIPT'||event.target?.tagName==='LINK'&&event.target.getAttribute('data-ui-style')!==null||event.filename?.includes('shell.js')))api.fail();},true);
+})();
+</script>
+<!-- END GENERATED STARTUP -->
+<script type="module" src="entry.js?v=20261123-install-first"></script></body></html>

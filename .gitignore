@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+_site/
+*.zip
+*.gen
+*.rom
+*.bin
+*.wasm
+web/engine/
+web/ui-assets/
+web/language-assets/
+web/tutorial-assets/
+web/input-feedback/
+web/credits/

@@ -1,0 +1,27 @@
+# Dune Sega Web
+
+The installable shell for the touch-friendly Sega Genesis adaptation. The
+player's personal ZIP supplies the verified, prebuilt game and its resources.
+The shell keeps those files on the device, separate from shell updates.
+
+On iPhone, open the site in Safari and add it to the Home Screen. Open that
+icon while online and choose your Dune Sega ZIP once in Files. Installed
+copies can run offline. Use **Options → Files & Offline → Load Save File** to
+restore a save exported from the prior Dune Sega build. To retry a package
+import, reopen the install URL with `?package=replace`.
+
+## Build and test
+
+```sh
+python3 tools/build.py shell /tmp/dune-shell-preview
+python3 -m http.server --bind 127.0.0.1 --directory /tmp/dune-shell-preview 8080
+```
+
+Build the personal ZIP locally from the verified site output of revision
+`9c4e33c` after running its `tools/build_publication.py`.
+
+```sh
+python3 tools/build.py package /path/to/legacy-site "/path/to/Dune Sega.zip"
+```
+
+See the [credits](web/CREDITS.txt) and [licenses](web/licenses/README.txt).
