@@ -102,7 +102,19 @@ body[data-fullscreen-control="hidden"] #native-menu.native-button{left:max(10px,
 #global-fullscreen::after{content:"";position:absolute;inset:11px 12px;pointer-events:none;--native-ink:url('./ui-assets/screen-assets/ui/command-skin-normal-tl.png');background-image:var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink);background-position:top left,top right,bottom left,bottom right,top left,top right,bottom left,bottom right;background-size:10px 3px,10px 3px,10px 3px,10px 3px,3px 10px,3px 10px,3px 10px,3px 10px;background-repeat:no-repeat;image-rendering:pixelated}
 .scene-head{padding-left:56px;padding-right:56px}
 .native-screen[data-view="native"] #open-platform{grid-column:1/-1}
-#replay-intro.native-button{position:absolute;top:max(16px,calc(var(--app-safe-top) + 6px),var(--app-map-hud-top));right:max(10px,env(safe-area-inset-right));width:104px;height:44px}
+.home-tools{position:absolute;top:max(16px,calc(var(--app-safe-top) + 6px),var(--app-map-hud-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}
+.home-tools .native-button{width:104px;height:44px}
+
+.native-screen[data-view="port-credits"] .scene-shell{grid-template-areas:"head" "hero" "footer";grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) auto}
+.native-screen[data-view="port-credits"] .scene-hero{align-items:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.native-screen[data-view="port-credits"] .scene-art{display:none}
+.native-screen[data-view="port-credits"] .scene-footer{background:transparent}
+.port-credits-list{flex:none;width:min(100%,560px);margin:auto;padding:0 18px;border:1px solid #5a628c;background:#080b16f5;font:15px/1.4 system-ui,sans-serif}
+.port-credits-list>div{padding:10px 0}
+.port-credits-list>div+div{border-top:1px solid #252d47}
+.port-credits-list dt{font-size:11px;font-weight:700;letter-spacing:.06em;color:#c3c8ff}
+.port-credits-list dd{margin:2px 0 0;color:#fff;overflow-wrap:anywhere}
+@media(max-height:419px){.native-screen[data-view="port-credits"] .scene-shell{grid-template-rows:32px minmax(0,1fr) auto}}
 
 /* Browser settings use the same original bitmap buttons and dialog frame.
    The status stays readable while the native mission remains paused. */

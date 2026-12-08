@@ -1,5 +1,11 @@
 // Host UI text only. Native prices, orders and campaign data remain unchanged.
 export const UI_RU={
+ 'THANKS':'СПАСИБО','PORT ACKNOWLEDGEMENTS':'БЛАГОДАРНОСТИ',
+ 'ENGINE':'ДВИЖОК','WEB FOUNDATION':'ОСНОВА ВЕБ-ПОРТА','RUSSIAN PRESENTATION':'ГРАФИКА И ШРИФТ ДЛЯ РУССКОЙ ВЕРСИИ',
+ 'FM SYNTHESIS':'FM-СИНТЕЗ','WEB RUNTIME':'ВЕБ-СРЕДА',
+ 'ReArrakis (MIT) — kruzeman, RROP and ReArrakis contributors':'ReArrakis (MIT) — kruzeman, RROP и участники проекта',
+ 'Shedevr (2003) — Dmitry “Dimok” Avilov, Oleg “Amorphous” Aksenov, STUDIO GRAND':'«Шедевр» (2003) — Дмитрий «Димок» Авилов, Олег «Amorphous» Аксенов, STUDIO GRAND',
+ 'ymfm — Aaron Giles and contributors':'ymfm — Аарон Джайлс и участники проекта','SDL2 and Emscripten':'SDL2 и Emscripten',
  'FULL SCREEN':'ПОЛНЫЙ ЭКРАН','EXIT FULL SCREEN':'ОКОННЫЙ РЕЖИМ','FILES & OFFLINE':'ФАЙЛЫ И ОФЛАЙН',
  'COULD NOT SAVE. UPDATE CANCELLED.':'НЕ УДАЛОСЬ СОХРАНИТЬ ИГРУ. ОБНОВЛЕНИЕ ОТМЕНЕНО.',
  'DOWNLOAD SAVE':'СКАЧАТЬ СЕЙВ','LOAD SAVE FILE':'ЗАГРУЗИТЬ СЕЙВ','LOAD SAVE FILE?':'ЗАГРУЗИТЬ СЕЙВ?','LOAD':'ЗАГРУЗИТЬ',

@@ -204,14 +204,20 @@ function saveGame(silent=false){
     if(legacyMode)browserStorage().setItem(SAVE_KEY,value);else if(!gameUI?.store.saveSlot(run.activeRunHouse,run.activeRunMission,value))throw Error('Браузер не разрешил записать сохранение');if(!silent)tell('Игра сохранена.');return true;
   }catch(e){if(!silent)tell(`Сохранение недоступно: ${e.message}`);return false;}
 }
-function loadPayload(value,silent=false){
+function loadPayload(value,silent=false,{restoreSavedMute=true}={}){
   if(!ready||!value)return false;
   try{
     const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0)),ptr=Module._dune_get_save_buffer();
     if(bytes.length>256*1024||bytes.length>Module.HEAPU8.length-ptr)throw new Error('Сохранение повреждено');
     cancelGesture();targetMode.clear('load');orderFeedback.clear({reset:true});Module.HEAPU8.set(bytes,ptr);
     if(!Module._dune_load_state_from_buffer(bytes.length))throw new Error('Сохранение не подходит к этой сборке');
-    Module._dune_web_selection_reset?.();Module._dune_web_menu_select_reset?.();Module._dune_web_rebase?.();if(!legacyMode){audioSettings.restoreNativeMute(nativeJSON('_dune_web_campaign_json'));audioSettings.apply();}if(gameUI){gameUI.frame.valid=false;gameUI.building.frame.valid=false;gameUI.building.key='';}if(!silent)tell('Игра загружена.');return true;
+    Module._dune_web_selection_reset?.();Module._dune_web_menu_select_reset?.();Module._dune_web_rebase?.();
+    if(!legacyMode){
+     // The intro snapshot is from boot, before the native audio flags are initialized.
+     if(restoreSavedMute)audioSettings.restoreNativeMute(nativeJSON('_dune_web_campaign_json'));
+     audioSettings.apply();
+    }
+    if(gameUI){gameUI.frame.valid=false;gameUI.building.frame.valid=false;gameUI.building.key='';}if(!silent)tell('Игра загружена.');return true;
   }catch(e){if(!silent)tell(e.message);return false;}
 }
 function loadGame(silent=false){
@@ -323,7 +329,7 @@ else (async()=>{try{
  startEngine().catch(e=>{console.warn('Background engine preload failed:',e);startup?.fail();tell(e.message);});
  art=await new NativeArt({storage:browserStorage()}).load({onProgress:state=>startup?.progress(state)});
  await startup?.stylesReady();
- gameUI=new GameInterface({art,Module,storage:browserStorage(),startEngine,isReady:()=>ready,resumeAudio,saveCurrent:saveGame,loadPayload,rewindIntro:()=>loadPayload(introState,true),tell,platform,audioSettings,resolvePointerKind:effectivePointerKind,cancelGesture:()=>{cancelGesture();targetMode.cancel('screen');}});
+ gameUI=new GameInterface({art,Module,storage:browserStorage(),startEngine,isReady:()=>ready,resumeAudio,saveCurrent:saveGame,loadPayload,rewindIntro:()=>loadPayload(introState,true,{restoreSavedMute:false}),tell,platform,audioSettings,resolvePointerKind:effectivePointerKind,cancelGesture:()=>{cancelGesture();targetMode.cancel('screen');}});
  if(bootstrapPaused){bootstrapPaused=false;Module._dune_web_set_paused?.(0);}
  await gameUI.loadCampaign();targetConfirmView=art.decorate(targetConfirm,'PLACE');targetCancelView=art.decorate(targetCancel,'CLEAR',{back:true});art.decorate(menuButton,'MENU',{ariaLabel:'Пауза — меню игры (Start)'});const fullscreenView=art.decorate(fullscreenButton,'',{ariaLabel:'FULL SCREEN'});platform.subscribe(s=>fullscreenView.update('',{ariaLabel:s.fullscreen?'EXIT FULL SCREEN':'FULL SCREEN'}));syncFullscreenControl();actionView=art.decorate(actionButton,'REPEAT',{ariaLabel:'Повторить производство'});
  if(startup)startup.finish();else document.getElementById('launch').hidden=true;pollState();
