@@ -83,7 +83,9 @@ export class GameInterface {
   this.button('LOAD SAVE FILE',()=>pickSaveFile(file=>this.importFile(file)),{id:'upload-save'});
   this.updateNotice='';this.updateButton=this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
   this.button('SOURCE CODE',()=>this.platform.openSource(),{id:'source-code'});
-  this.backButton(()=>this.closePlatform());this.refreshPlatform();this.prepareSaveFile();
+  this.backButton(()=>this.closePlatform());
+  this.button('THANKS',()=>this.front(()=>this.showPortCredits()),{id:'open-port-credits',ariaLabel:'PORT ACKNOWLEDGEMENTS'},this.footer);
+  this.refreshPlatform();this.prepareSaveFile();
  }
  closePlatform(){return this.front(()=>{this.platformNotice='';const scene=this.platformOrigin||'options';this.lastNativeKey='';if(scene==='home')this.showHome();else if(this.state.scene===scene){this.showNative(this.state);this.displayed=scene;}else this.requestRoute(scene);});}
  refreshPlatform(){
@@ -190,7 +192,6 @@ export class GameInterface {
   if(slot||this.store.legacy())this.button('CONTINUE',()=>this.confirmContinue(slot),{id:'continue-campaign',ariaLabel:'Продолжить игру'});
   this.button('NEW CAMPAIGN',()=>this.front(()=>this.showHouses()),{id:'new-campaign',ariaLabel:'Выбрать фракцию и миссию'});
   this.button('OPTIONS',()=>this.openOptions(),{id:'open-options',ariaLabel:'Настройки'});
-  this.button('THANKS',()=>this.front(()=>this.showPortCredits()),{id:'open-port-credits',ariaLabel:'PORT ACKNOWLEDGEMENTS'},this.homeTools);
   if(this.rewindIntro)this.button('INTRO',()=>this.replayIntro(),{id:'replay-intro',feedback:false},this.homeTools);
   this.refreshPlatform();
  }
@@ -398,7 +399,8 @@ export class GameInterface {
   if(this.view==='native'&&!this.pendingScreen&&isFinale(this.state.scene))return this.mainMenu({save:false});
   if(this.view==='native'&&this.state.presentationFullFrame&&this.state.inputReady===false)return;
   if(this.pendingScreen){if(this.pendingScreen.target==='pause')this.requestRoute('map');else this.mainMenu();return;}
-  if(this.view==='home')return;if(this.view==='port-credits')return this.front(()=>this.showHome());if(this.view==='houses')return this.front(()=>this.showHome());if(this.view==='missions')return this.front(()=>this.showHouses(this.frontOrigin));if(this.view==='replay')return this.front(()=>this.showMissions(this.selectedHouse));
+  if(this.view==='home')return;if(this.view==='houses')return this.front(()=>this.showHome());if(this.view==='missions')return this.front(()=>this.showHouses(this.frontOrigin));if(this.view==='replay')return this.front(()=>this.showMissions(this.selectedHouse));
+  if(this.view==='port-credits')return this.front(()=>this.showPlatform());
   if(this.view==='languages')return this.closeLanguageScreen();
   if(this.view==='platform')return this.closePlatform();
   if(this.view==='controls')return this.closeControls();

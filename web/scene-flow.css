@@ -125,6 +125,7 @@ body[data-fullscreen-control="hidden"] #native-menu.native-button{left:max(10px,
 .native-screen[data-view="platform"] .scene-actions>.native-button{height:64px;min-height:56px}
 .native-screen[data-view="platform"] :is(#update-game,#source-code){grid-column:1/-1}
 .native-screen[data-view="platform"] .scene-footer{background:transparent}
+.scene-footer #open-port-credits{margin-inline-start:auto;width:104px;min-width:104px;height:44px;min-height:44px}
 @media(orientation:landscape) and (min-width:560px){
  .native-screen[data-view="platform"] .scene-shell{grid-template-areas:"head head" "message actions" "footer footer";grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:40px minmax(0,1fr) 60px}
  .native-screen[data-view="platform"] .scene-actions{height:100%;max-height:none;align-content:center;grid-auto-rows:56px}
