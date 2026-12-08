@@ -53,6 +53,7 @@ function resumeAudio(){nativeAudio.resume({trusted:globalThis.navigator?.userAct
 function tell(text){document.getElementById('message').textContent=text;clearTimeout(messageTimer);messageTimer=setTimeout(()=>{document.getElementById('message').textContent='';},2500);}
 function nativeJSON(name,...args){try{return ready&&Module[name]?JSON.parse(Module.UTF8ToString(Module[name](...args))):{};}catch{return {};}}
 function query(x,y){return ready&&!gameUI?.capturesInput?(Module._dune_web_gesture_query?.(x,y)??0):0;}
+function canPanAt(x,y){const context=query(x,y);return context===1||context===3;}
 function resizeGame(){
  if(queuedResize)return;
  queuedResize=true;
@@ -142,11 +143,13 @@ function confirmTarget(){if(!ready||!targetMode.active)return;stopPanMotion();re
 function cancelTarget(){if(!ready)return;cancelGesture();targetMode.cancel('reset');pollState();}
 function mapTap(x,y,kind='mouse',button=0){
  if(!ready||gameUI?.capturesInput)return;
+ const context=query(x,y);
+ if(context===3)return;
  counters.taps++;lastPointerKind=kind;lastPointerPoint={x,y};orderFeedback.setPointerKind(kind);orderFeedback.aimAt(x,y);resumeAudio();Module._dune_web_end?.();
  let result,intent;
  if(!legacyMode&&targetMode.active){const moved=targetMode.tap(x,y);if(kind==='mouse'&&button===0&&moved)confirmTarget();return;}
  if(legacyMode){orders.cancel();result=button===0?Module._dune_web_selection_tap_screen?.(x,y):0;intent='legacy';}
- else if(query(x,y)===2){pendingReadyYard=null;orders.cancel();result=button===0?Module._dune_web_select_screen?.(x,y):0;intent='native-ui';}
+ else if(context===2){pendingReadyYard=null;orders.cancel();result=button===0?Module._dune_web_select_screen?.(x,y):0;intent='native-ui';}
  else{result=orders.tap(x,y,kind,button);intent=orders.snapshot().lastAction;}
  if(inputCheckMode)lastMapTap={x,y,kind,button,intent,result:result??null};
  if(pendingReadyYard&&!pendingReadyYard.waitPair)orders.cancel();
@@ -154,7 +157,7 @@ function mapTap(x,y,kind='mouse',button=0){
  // commit observer supplies its actual D4 action and target to pollState.
 }
 const gestures=new MapGestures({
-  canPanAt:(x,y)=>query(x,y)===1,
+  canPanAt,
   minimapStart:(x,y)=>ready&&Module._dune_web_minimap_begin?.(x,y),
   minimapMove:(x,y)=>Module._dune_web_minimap_move?.(x,y),
   tap:(x,y,kind)=>mapTap(x,y,effectivePointerKind(kind)),
@@ -174,7 +177,7 @@ mapInput=bindMapInput(canvas,{
   cancel:cancelGesture,hover:(p,kind)=>{kind=effectivePointerKind(kind);lastPointerPoint={...p};lastPointerKind=kind;orderFeedback.setPointerKind(kind);if(targetMode.active){if(kind==='mouse')targetMode.tap(p.x,p.y);}else if(query(p.x,p.y)===1)orderFeedback.aimAt(p.x,p.y);},position:local,
   command:(p,kind)=>mapTap(p.x,p.y,kind,2),
 });
-canvas.addEventListener('wheel',e=>{stop(e);stopPanMotion();const p=local(e);if(query(p.x,p.y)!==1||gestures.points.size)return;pendingReadyYard=null;orders.cancel();const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;const factor=Math.exp(-Math.max(-240,Math.min(240,e.deltaY*unit))*(e.ctrlKey?.006:.002));orderFeedback.panAim();counters.zooms++;Module._dune_web_zoom?.(factor,p.x,p.y);orderFeedback.releaseAim(p.x,p.y);},{capture:true,passive:false});
+canvas.addEventListener('wheel',e=>{stop(e);stopPanMotion();const p=local(e);if(!canPanAt(p.x,p.y)||gestures.points.size)return;pendingReadyYard=null;orders.cancel();const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;const factor=Math.exp(-Math.max(-240,Math.min(240,e.deltaY*unit))*(e.ctrlKey?.006:.002));orderFeedback.panAim();counters.zooms++;Module._dune_web_zoom?.(factor,p.x,p.y);orderFeedback.releaseAim(p.x,p.y);},{capture:true,passive:false});
 window.addEventListener('pointerdown',stopPanMotion,{capture:true,passive:true});
 
 function bindButton(button,action){
@@ -229,7 +232,7 @@ function loadGame(silent=false){
   const ok=loadPayload(value,silent);if(ok&&gameUI){gameUI.demoMode=false;gameUI.resuming=true;gameUI.view='native';gameUI.lastNativeKey='';gameUI.bootTarget=null;pollState();}return ok;
 }
 const Module=window.Module={
-  canvas,locateFile:name=>'engine/'+name+(name.endsWith('.wasm')?'?v=6a8da54436ec0946':'?v=20261113-feedback'),
+  canvas,locateFile:name=>'engine/'+name+(name.endsWith('.wasm')?'?v=730bed669fe687f3':'?v=20261113-feedback'),
   print:(...args)=>console.log(...args),printErr:(...args)=>console.warn(...args),
   setStatus:text=>{status.textContent=text;if(text)startup?.engine();},
   onRuntimeInitialized:()=>{},

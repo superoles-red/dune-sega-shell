@@ -1,0 +1,275 @@
+diff --git a/tools/em_web_camera.h b/tools/em_web_camera.h
+index 0522752..83125e6 100644
+--- a/tools/em_web_camera.h
++++ b/tools/em_web_camera.h
+@@ -31,13 +31,14 @@ static double em_camera_anchor_shift(double drawable_anchor,double old_left,doub
+                                      double next_left,double next_scale) {
+     return old_left+drawable_anchor/old_scale-next_left-drawable_anchor/next_scale;
+ }
+-/* Native bounds are for a 320x224 viewport; keep the expanded presentation
+-   inside that same mission rectangle. When the view is larger, centre it. */
++/* Native bounds describe the origins of a 320x224 viewport. Allow 20% of
++   the current expanded viewport past the mission edge on each side. */
+ static void em_camera_bounds(double native_min,double native_max,int native_size,
+                               int world_size,double *low,double *high) {
+     int half=world_size/2;
+-    *low=native_min+half-native_size/2;
+-    *high=native_max+native_size/2-(world_size-half);
++    double overscan=world_size*0.20;
++    *low=native_min+half-native_size/2-overscan;
++    *high=native_max+native_size/2-(world_size-half)+overscan;
+     if(*low>*high)*low=*high=(*low+*high)*0.5;
+ }
+
+@@ -71,7 +72,7 @@ static int em_web_camera_geometry(EmWebCameraProjection *projection,DuneLayout *
+     return 1;
+ }
+
+-/* CSS-local coordinates. Return 1 world, 2 native UI/menu, 0 outside/invalid.
++/* CSS-local coordinates: 1 world, 2 native UI/menu, 3 backdrop, 0 invalid.
+    Classification reuses the native HUD alpha hit test; it queues no input. */
+ static int em_web_camera_query(double x,double y,double *world_x,double *world_y,
+                                int *native_x,int *native_y) {
+@@ -80,10 +81,16 @@ static int em_web_camera_query(double x,double y,double *world_x,double *world_y
+        x<0||y<0||x>=projection.css_width||y>=projection.css_height)return 0;
+     int world=0;
+     int mx=(int)(x*ww/projection.css_width),my=(int)(y*wh/projection.css_height);
+-    if(!dune_view_mouse(&em_host,&em_cpu,mx,my,native_x,native_y,&world))return 0;
++    if(!dune_view_mouse(&em_host,&em_cpu,mx,my,native_x,native_y,&world)&&!world)return 0;
+     if(!world)return 2;
+     if(!em_camera_project(&projection,x,y,world_x,world_y))return 0;
+-    return *world_x>=0&&*world_y>=0&&*world_x<2048&&*world_y<2048?1:0;
++    return em_web_map_contains(em_web_map_bounds(&em_cpu),*world_x,*world_y)?1:3;
++}
++
++static int em_web_camera_can_pan(double x,double y) {
++    int nx,ny;double wx,wy;
++    int context=em_web_camera_query(x,y,&wx,&wy,&nx,&ny);
++    return context==1||context==3;
+ }
+
+ static int em_web_camera_screen_world(double x,double y,double *wx,double *wy) {
+@@ -126,12 +133,21 @@ static void em_web_camera_publish(double x,double y,const DuneLayout *layout) {
+     em_host.last_frame=UINT64_MAX;
+ }
+
++static void em_web_camera_reflow(void) {
++    if(!dune_view_map(&em_cpu)||!em_host.dune_view.camera_valid)return;
++    int w,h;
++    if(SDL_GetRendererOutputSize(em_host.renderer,&w,&h)||w<=0||h<=0)return;
++    DuneLayout layout=dune_view_host_layout(&em_host,&em_cpu,w,h);
++    em_web_camera_sync();
++    em_web_camera_publish(em_camera_x,em_camera_y,&layout);
++}
++
+ /* Begin/pan/end never enqueue A/B/C. The JS gesture recognizer calls tap only
+    after a short release; dragging a unit therefore cannot issue an order. */
+ EMSCRIPTEN_KEEPALIVE int dune_web_begin(double x,double y) {
+     em_camera_drag_world=0;
+     if(em_host.paused||em_host.stopped||!dune_view_map(&em_cpu))return 0;
+-    double wx,wy;if(!em_web_camera_screen_world(x,y,&wx,&wy))return 0;
++    if(!em_web_camera_can_pan(x,y))return 0;
+     em_web_camera_sync();em_camera_drag_world=1;
+     em_host.dune_mouse.camera_hold=1;em_host.dune_mouse.pan_x=em_host.dune_mouse.pan_y=0;
+     em_host.dune_view.pointer_valid=0;
+@@ -153,7 +169,7 @@ EMSCRIPTEN_KEEPALIVE int dune_web_pan(double dx,double dy) {
+    The drawable point under anchor stays fixed except at mission bounds. */
+ EMSCRIPTEN_KEEPALIVE int dune_web_zoom(double factor,double anchor_x,double anchor_y) {
+     if(!isfinite(factor)||factor<=0||em_host.paused||em_host.stopped||!dune_view_map(&em_cpu))return 0;
+-    double wx,wy;if(!em_web_camera_screen_world(anchor_x,anchor_y,&wx,&wy))return 0;
++    if(!em_web_camera_can_pan(anchor_x,anchor_y))return 0;
+     EmWebCameraProjection old;DuneLayout before;int ww,wh;
+     if(!em_web_camera_geometry(&old,&before,&ww,&wh))return 0;
+     em_web_camera_sync();em_camera_zoom=em_camera_clamp(em_camera_zoom*factor,50,100);
+@@ -194,7 +210,7 @@ EMSCRIPTEN_KEEPALIVE int dune_web_minimap_move(double x,double y){
+ EMSCRIPTEN_KEEPALIVE int dune_web_tap_screen(double x,double y) {
+     if(!em_window||em_host.paused||em_host.stopped)return 0;
+     int nx,ny;double wx,wy;int context=em_web_camera_query(x,y,&wx,&wy,&nx,&ny);
+-    if(!context)return 0;
++    if(context!=1&&context!=2)return 0;
+     if(context==2 && dune_view_map(&em_cpu) && em_web_minimap_center(nx,ny,0))return 3;
+     em_host.dune_view.pointer_valid=0;
+     em_host.dune_mouse.pan_x=em_host.dune_mouse.pan_y=0;
+@@ -209,7 +225,7 @@ EMSCRIPTEN_KEEPALIVE int dune_web_tap_screen(double x,double y) {
+ EMSCRIPTEN_KEEPALIVE int dune_web_hover_screen(double x,double y) {
+     if(!em_window||em_host.paused||em_host.stopped||em_camera_drag_world)return 0;
+     int nx,ny;double wx,wy;int context=em_web_camera_query(x,y,&wx,&wy,&nx,&ny);
+-    if(!context)return 0;
++    if(context!=1&&context!=2)return 0;
+     EmWebCameraProjection p;DuneLayout layout;int ww,wh;
+     if(!em_web_camera_geometry(&p,&layout,&ww,&wh))return 0;
+     em_host.dune_view.pointer_valid=1;
+@@ -235,13 +251,14 @@ EMSCRIPTEN_KEEPALIVE const char *dune_web_portrait_debug(void){
+ EMSCRIPTEN_KEEPALIVE const char *dune_web_camera_debug(void) {
+     static char report[1800];EmWebCameraProjection p;DuneLayout layout;int ww,wh;
+     if(!em_web_camera_geometry(&p,&layout,&ww,&wh))return "{}";
++    EmWebMapBounds bounds=em_web_map_bounds(&em_cpu);
+     EmWebMinimap m=em_web_native_minimap(&em_cpu);
+     EmWebMiniRect r=em_web_minimap_view(m,layout.left,layout.top,layout.world_width,layout.world_height);
+     double sx=p.css_width/p.output_width,sy=p.css_height/p.output_height;
+     double mx=(p.output_width-320*layout.ui_scale+m.x*layout.ui_scale)*sx;
+     double my=(p.output_height-224*layout.ui_scale+m.y*layout.ui_scale)*sy;
+     double msx=layout.ui_scale*sx,msy=layout.ui_scale*sy;
+-    snprintf(report,sizeof report,"{\"cameraX\":%d,\"cameraY\":%d,\"nativeCameraX\":%u,\"nativeCameraY\":%u,\"zoom\":%u,\"left\":%d,\"top\":%d,\"worldWidth\":%d,\"worldHeight\":%d,\"scale\":%.8f,\"scaleY\":%.8f,\"drawableScale\":%.8f,\"width\":%.3f,\"height\":%.3f,\"cssWidth\":%.3f,\"cssHeight\":%.3f,\"outputWidth\":%.3f,\"outputHeight\":%.3f,\"map\":%d,\"context\":%d,\"queuedClicks\":%u,\"uiX\":%.4f,\"uiY\":%.4f,\"uiScale\":%.6f,\"cursorHidden\":%d,\"minimap\":{\"visible\":%d,\"x\":%.4f,\"y\":%.4f,\"width\":%.4f,\"height\":%.4f,\"viewX\":%.4f,\"viewY\":%.4f,\"viewWidth\":%.4f,\"viewHeight\":%.4f,\"originX\":%.1f,\"originY\":%.1f,\"units\":%.1f}}",em_host.dune_view.camera_x,em_host.dune_view.camera_y,dune_word(&em_cpu,0xe3ec),dune_word(&em_cpu,0xe3ee),em_host.dune_view.zoom,layout.left,layout.top,layout.world_width,layout.world_height,p.scale*sx,p.scale*sy,p.scale,p.css_width,p.css_height,p.css_width,p.css_height,p.output_width,p.output_height,!!dune_view_map(&em_cpu),dune_mouse_active(&em_host.dune_mouse,&em_cpu),em_host.dune_mouse.count,layout.ui_x*sx,layout.ui_y*sy,msx,em_host.dune_view.cursor_hidden,!!(dune_view_map(&em_cpu)&&m.visible),mx,my,64*msx,64*msy,mx+r.x*msx,my+r.y*msy,r.w*msx,r.h*msy,m.origin_x,m.origin_y,m.units);
++    snprintf(report,sizeof report,"{\"cameraX\":%d,\"cameraY\":%d,\"nativeCameraX\":%u,\"nativeCameraY\":%u,\"zoom\":%u,\"left\":%d,\"top\":%d,\"worldWidth\":%d,\"worldHeight\":%d,\"scale\":%.8f,\"scaleY\":%.8f,\"drawableScale\":%.8f,\"width\":%.3f,\"height\":%.3f,\"cssWidth\":%.3f,\"cssHeight\":%.3f,\"outputWidth\":%.3f,\"outputHeight\":%.3f,\"map\":%d,\"context\":%d,\"queuedClicks\":%u,\"mapBounds\":{\"left\":%d,\"top\":%d,\"right\":%d,\"bottom\":%d},\"uiX\":%.4f,\"uiY\":%.4f,\"uiScale\":%.6f,\"cursorHidden\":%d,\"minimap\":{\"visible\":%d,\"x\":%.4f,\"y\":%.4f,\"width\":%.4f,\"height\":%.4f,\"viewX\":%.4f,\"viewY\":%.4f,\"viewWidth\":%.4f,\"viewHeight\":%.4f,\"originX\":%.1f,\"originY\":%.1f,\"units\":%.1f}}",em_host.dune_view.camera_x,em_host.dune_view.camera_y,dune_word(&em_cpu,0xe3ec),dune_word(&em_cpu,0xe3ee),em_host.dune_view.zoom,layout.left,layout.top,layout.world_width,layout.world_height,p.scale*sx,p.scale*sy,p.scale,p.css_width,p.css_height,p.css_width,p.css_height,p.output_width,p.output_height,!!dune_view_map(&em_cpu),dune_mouse_active(&em_host.dune_mouse,&em_cpu),em_host.dune_mouse.count,bounds.left,bounds.top,bounds.right,bounds.bottom,layout.ui_x*sx,layout.ui_y*sy,msx,em_host.dune_view.cursor_hidden,!!(dune_view_map(&em_cpu)&&m.visible),mx,my,64*msx,64*msy,mx+r.x*msx,my+r.y*msy,r.w*msx,r.h*msy,m.origin_x,m.origin_y,m.units);
+     return report;
+ }
+ #endif
+diff --git a/tools/em_web_host.h b/tools/em_web_host.h
+index 44ce06c..1e7074d 100644
+--- a/tools/em_web_host.h
++++ b/tools/em_web_host.h
+@@ -167,6 +167,7 @@ EMSCRIPTEN_KEEPALIVE int dune_web_resize(int width,int height) {
+     em_host.last_frame=UINT64_MAX;
+ #ifdef GENESIS_DUNE_MOUSE
+     em_host.dune_view.frame=UINT64_MAX;
++    em_web_camera_reflow();
+ #endif
+     return 1;
+ }
+diff --git a/tools/em_web_map_edge.h b/tools/em_web_map_edge.h
+new file mode 100644
+index 0000000..d546fa0
+--- /dev/null
++++ b/tools/em_web_map_edge.h
+@@ -0,0 +1,56 @@
++/* Browser presentation of the native mission rectangle. */
++#ifndef DUNE_EM_WEB_MAP_EDGE_H
++#define DUNE_EM_WEB_MAP_EDGE_H
++#include <math.h>
++
++typedef struct {
++    int left,top,right,bottom;
++} EmWebMapBounds;
++
++static EmWebMapBounds em_web_map_bounds(const CPU *c) {
++    return (EmWebMapBounds){
++        dune_word(c,0xe400),dune_word(c,0xe3fc),
++        dune_word(c,0xe402)+320,dune_word(c,0xe3fe)+224
++    };
++}
++
++static int em_web_map_contains(EmWebMapBounds bounds,double x,double y) {
++    return x>=bounds.left&&x<bounds.right&&y>=bounds.top&&y<bounds.bottom;
++}
++
++/* The renderer has already cleared to black. Clip only the world texture
++   and restore the clip before drawing the top HUD and the minimap. */
++static int em_web_map_draw(SDLHost *h,const DuneLayout *layout,const SDL_FRect *dest,
++                           EmWebMapBounds bounds,int width,int height) {
++    if(bounds.right<=bounds.left ||
++       (bounds.left<layout->left&&bounds.top<layout->top&&
++        bounds.right>layout->left+layout->world_width&&
++        bounds.bottom>layout->top+layout->world_height))
++        return SDL_RenderCopyF(h->renderer,h->dune_world,NULL,dest);
++
++    const double sx=dest->w/layout->world_width,sy=dest->h/layout->world_height;
++    const int left=(int)lround((bounds.left-layout->left)*sx);
++    const int right=(int)lround((bounds.right-layout->left)*sx);
++    const int top=(int)lround((bounds.top-layout->top)*sy);
++    const int bottom=(int)lround((bounds.bottom-layout->top)*sy);
++    const SDL_Rect viewport={0,0,width,height};
++    const SDL_Rect map={left,top,right-left,bottom-top};
++    SDL_Rect clip;
++    if(!SDL_IntersectRect(&map,&viewport,&clip))return 0;
++    if(SDL_RenderSetClipRect(h->renderer,&clip))return -1;
++    const int copy=SDL_RenderCopyF(h->renderer,h->dune_world,NULL,dest);
++    const int restore=SDL_RenderSetClipRect(h->renderer,NULL);
++    if(copy||restore)return -1;
++
++    SDL_Rect edges[4];int count=0;
++    if(left>=0)edges[count++]=(SDL_Rect){clip.x,clip.y,1,clip.h};
++    if(right<=width)edges[count++]=(SDL_Rect){clip.x+clip.w-1,clip.y,1,clip.h};
++    if(top>=0)edges[count++]=(SDL_Rect){clip.x,clip.y,clip.w,1};
++    if(bottom<=height)edges[count++]=(SDL_Rect){clip.x,clip.y+clip.h-1,clip.w,1};
++    if(!count)return 0;
++    if(SDL_SetRenderDrawColor(h->renderer,160,160,160,255))return -1;
++    const int draw=SDL_RenderFillRects(h->renderer,edges,count);
++    const int reset=SDL_SetRenderDrawColor(h->renderer,0,0,0,255);
++    return draw||reset?-1:0;
++}
++#endif
+diff --git a/tools/prepare_source.py b/tools/prepare_source.py
+index a887ca5..fb06df8 100644
+--- a/tools/prepare_source.py
++++ b/tools/prepare_source.py
+@@ -53,11 +53,13 @@ s=s.replace(needle,'uy=(py-em_web_map_hud_top(hg))/p.ui_scale;',1)
+ # Completed VDP RGB remains intact and is still the UI's authoritative source.
+ needle='static int dune_view_draw(SDLHost *h,CPU *c){'
+ assert s.count(needle)==1
+-s=s.replace(needle,'''static int em_web_original_video;
++s=s.replace(needle,'''#include "em_web_map_edge.h"
++static int em_web_original_video;
+ static int em_web_campaign_world_visible(const CPU *c);
+ static int em_web_campaign_battle_presentation(const CPU *c);
+ static int em_web_campaign_world_hold(const CPU *c);
+ static SDLHost *em_web_last_world_host;static DuneLayout em_web_last_world_layout;
++static EmWebMapBounds em_web_last_map_bounds;
+ static int em_web_last_world_w,em_web_last_world_h;
+ '''+needle,1)
+ needle='    DuneLayout p=dune_view_map(c)?dune_view_host_layout(h,c,w,hg):dune_view_layout(c,w,hg,h->dune_view.zoom);'
+@@ -73,20 +75,31 @@ segment=segment.replace(needle,'''    if(!em_web_original_video && !em_web_campa
+             SDL_Rect top={0,0,320,144},bottom={0,144,320,80};
+             SDL_FRect t={(float)(em_web_last_world_w-320*last->ui_scale)*sx,(float)em_web_map_hud_top(hg),(float)(320*last->ui_scale)*sx,(float)(144*last->ui_scale)*sy};
+             SDL_FRect b={t.x,(float)(em_web_last_world_h-80*last->ui_scale)*sy,t.w,(float)(80*last->ui_scale)*sy};
+-            if(SDL_RenderCopyF(h->renderer,h->dune_world,NULL,&world)||SDL_RenderCopyF(h->renderer,h->dune_hud,&top,&t)||SDL_RenderCopyF(h->renderer,h->dune_hud,&bottom,&b))return sdl_host_error(h,"Dune held world draw failed");
++            if(em_web_map_draw(h,last,&world,em_web_last_map_bounds,w,hg)||SDL_RenderCopyF(h->renderer,h->dune_hud,&top,&t)||SDL_RenderCopyF(h->renderer,h->dune_hud,&bottom,&b))return sdl_host_error(h,"Dune held world draw failed");
+         }
+         h->last_frame=v->rendered_frames;SDL_RenderPresent(h->renderer);return 1;
+     }
+ '''+needle,1)
+-segment=segment.replace('    DuneLayout p=dune_view_map(c)?', '    int adapted=dune_view_map(c)||(!em_web_original_video&&em_web_campaign_battle_presentation(c));\n    DuneLayout p=adapted?')
++segment=segment.replace('    DuneLayout p=dune_view_map(c)?', '''    int map=dune_view_map(c);
++    int adapted=map||(!em_web_original_video&&em_web_campaign_battle_presentation(c));
++    EmWebMapBounds bounds=map&&!em_web_original_video&&!em_web_campaign_battle_presentation(c)?
++        em_web_map_bounds(c):(EmWebMapBounds){0};
++    DuneLayout p=adapted?''')
+ segment=segment.replace('    if(!dune_view_map(c)){','    if(!adapted){',1)
+ segment=segment.replace('        dune_view_pointer(h,c);','        if(dune_view_map(c))dune_view_pointer(h,c);',1)
+ needle='SDL_FRect t={(float)(w-320*p.ui_scale),0,'
+ assert segment.count(needle)==1
+ segment=segment.replace(needle,'SDL_FRect t={(float)(w-320*p.ui_scale),(float)em_web_map_hud_top(hg),',1)
++needle='SDL_RenderCopyF(h->renderer,h->dune_world,NULL,&to)'
++assert segment.count(needle)==1
++segment=segment.replace(needle,'em_web_map_draw(h,&p,&to,bounds,w,hg)',1)
+ needle='    if(!dune_cpu_draw(h,c))'
+ assert segment.count(needle)==1
+-segment=segment.replace(needle,'    if(adapted){em_web_last_world_host=h;em_web_last_world_layout=p;em_web_last_world_w=w;em_web_last_world_h=hg;}\n'+needle,1)
++segment=segment.replace(needle,'''    if(adapted){
++        em_web_last_world_host=h;em_web_last_world_layout=p;em_web_last_map_bounds=bounds;
++        em_web_last_world_w=w;em_web_last_world_h=hg;
++    }
++'''+needle,1)
+ s=s[:start]+segment+s[end:]
+ # HTML menus and building screens already compose the authoritative native RGB.
+ # Skip only the hidden SDL canvas upload/present; service/input/audio keep running.
+@@ -103,6 +116,7 @@ static void em_web_selection_observe(void);
+ static int em_web_menus_observe(DuneMouse *m,CPU *c);
+ static int em_web_menu_select_observe(DuneMouse *m,CPU *c);
+ static int em_web_campaign_observe(CPU *c);
++static void em_web_camera_reflow(void);
+ #include "em_web_host.h"
+ EMSCRIPTEN_KEEPALIVE int dune_web_audio_levels(int music,int sound){return em_web_audio_levels_set(music,sound);}
+ #include "em_web_camera.h"
+diff --git a/tools/test_em_web_camera.c b/tools/test_em_web_camera.c
+index cb5d3db..1a8dc2b 100644
+--- a/tools/test_em_web_camera.c
++++ b/tools/test_em_web_camera.c
+@@ -14,11 +14,12 @@ int main(void) {
+         assert(!em_camera_project(&p,800,150,&x,&y));
+     }
+     double lo,hi;em_camera_bounds(512,1216,320,400,&lo,&hi);
+-    assert(near(lo,552)&&near(hi,1176));
+-    em_camera_bounds(512,1216,320,1024,&lo,&hi);assert(near(lo,864)&&near(hi,864));
+-    em_camera_bounds(512,1216,320,1200,&lo,&hi);assert(near(lo,864)&&near(hi,864));
+-    assert(near(em_camera_pan_axis(800,10000,800,1600,4,552,1176),552));
+-    assert(near(em_camera_pan_axis(800,-10000,800,1600,4,552,1176),1176));
++    assert(near(lo,472)&&near(hi,1256));
++    assert(near(em_camera_pan_axis(800,10000,800,1600,4,lo,hi),lo));
++    assert(near(em_camera_pan_axis(800,-10000,800,1600,4,lo,hi),hi));
++    em_camera_bounds(512,1312,224,301,&lo,&hi);assert(near(lo,489.8)&&near(hi,1333.2));
++    em_camera_bounds(512,1216,320,1024,&lo,&hi);assert(near(lo,659.2)&&near(hi,1068.8));
++    em_camera_bounds(512,1216,320,1800,&lo,&hi);assert(near(lo,864)&&near(hi,864));
+     /* An off-centre anchor is preserved, including when integer world-size
+        rounding changes the next layout's left/top. */
+     double old_left=603,next_left=541,anchor=721,old_scale=3.0,next_scale=2.25;

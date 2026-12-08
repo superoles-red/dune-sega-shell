@@ -85,7 +85,7 @@ export function mountPackageGate({profile,language,onReady}){
  const ru=language==='ru';
  title.textContent=ru?'Добавить «Дюну»':'Add Dune';
  button.textContent=ru?'Выбрать ZIP':'Choose ZIP';
- status.textContent=ru?'Выбери Dune Sega.zip из iCloud Drive или «Файлов».':'Choose Dune Sega.zip from iCloud Drive or Files.';
+ status.textContent=ru?'Выбери «Dune Sega — оверскан.zip» из iCloud Drive или «Файлов».':'Choose “Dune Sega — оверскан.zip” from iCloud Drive or Files.';
  gate.hidden=false;
  button.onclick=()=>picker.click();
  picker.onchange=async()=>{
@@ -98,8 +98,8 @@ export function mountPackageGate({profile,language,onReady}){
    onReady();
   }catch(error){
    console.warn('Dune package:',error);
-   status.textContent=ru?'Не удалось открыть пакет. Выбери исходный Dune Sega.zip и проверь свободное место.':
-    'Could not open the package. Choose the original Dune Sega.zip and check available storage.';
+   status.textContent=ru?'Не удалось открыть пакет. Проверь версию ZIP и свободное место.':
+    'Could not open the package. Check the ZIP version and available storage.';
    button.disabled=false;
   }
  };

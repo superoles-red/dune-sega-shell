@@ -48,7 +48,7 @@ async function launch(){
  if(!navigator.serviceWorker?.controller){location.reload();return;}
  if(diagnostics.legacy)startup.legacy();
  preload('./ui-assets/runtime-atlas.png?v=20261113-feedback','image');
- preload('./engine/dune_web.wasm?v=6a8da54436ec0946','fetch');
+ preload('./engine/dune_web.wasm?v=730bed669fe687f3','fetch');
  await import('./shell.js?v=20261123-install-first');
 }
 

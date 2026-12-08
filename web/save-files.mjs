@@ -10,11 +10,12 @@ export const MAX_NATIVE_SAVE_BYTES=256*1024;
 export const NATIVE_SAVE_BASE_BYTES=140056;
 export const SAVE_COMPATIBILITY=Object.freeze({
  game:'dune-sega-usa',nativeFormat:'DSAV',nativeVersion:2,nativeBaseBytes:NATIVE_SAVE_BASE_BYTES,
- engineSha256:'6a8da54436ec0946eb5952319fab7cab0b05ca8eced683af24449ce315fb0155',
+ engineSha256:'730bed669fe687f3e265177ffd20d76e4936ca7b385d5a86880fa75b700331d2',
 });
 // Verified builds share the exact DSAV v2 ABI. Browser input adapters and
 // presentation are outside the native save payload; old exports remain valid.
 const compatibleEngineHashes=new Set([SAVE_COMPATIBILITY.engineSha256,
+ '6a8da54436ec0946eb5952319fab7cab0b05ca8eced683af24449ce315fb0155',
  'ac28b30373bbdd2373ae6aa2659d65911e845869d7582ad39c14917732d7c99a',
  'c68bbf96ffa9db8f4472acc500deec0b14e6cd22f64c059e61b6f16daf540f27',
  '6c2de7bd4839b9b3d88c465242ac124a280fd261f631577afcbc0d79f99873bf',

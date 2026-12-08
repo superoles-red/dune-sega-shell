@@ -18,11 +18,11 @@
     },
     "engine/dune_web.js": {
       "bytes": 201338,
-      "sha256": "1cc7cc9029a9b725e37d3066f16c0223e45b0d68354d07dfc198f2a7cda3ceef"
+      "sha256": "80e4e206a733f28e2236b27ce6199af21229492c57d8e7a07da65b3e3322655e"
     },
     "engine/dune_web.wasm": {
-      "bytes": 5273530,
-      "sha256": "6a8da54436ec0946eb5952319fab7cab0b05ca8eced683af24449ce315fb0155"
+      "bytes": 5276280,
+      "sha256": "730bed669fe687f3e265177ffd20d76e4936ca7b385d5a86880fa75b700331d2"
     },
     "frontend.state.bin": {
       "bytes": 140921,
@@ -1577,6 +1577,6 @@
       "sha256": "b8832a9a737e0d31c550499457f3fe502f3707c96268b193833f1b04183d355d"
     }
   },
-  "id": "7b3641ad9f8341c830d4c088f65f518a36ed90b4e0ce33ad61de96a028a56584",
+  "id": "f127fd4b5755fce629de937fc9c37e3dcf1b21295a13a8568c7d864166ebcec0",
   "version": 1
 }

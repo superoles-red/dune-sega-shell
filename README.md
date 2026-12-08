@@ -17,11 +17,13 @@ python3 tools/build.py shell /tmp/dune-shell-preview
 python3 -m http.server --bind 127.0.0.1 --directory /tmp/dune-shell-preview 8080
 ```
 
-Build the personal ZIP locally from the verified site output of revision
-`9c4e33c` after running its `tools/build_publication.py`.
+Build the personal ZIP locally from the Dune Sega engine source at revision
+`9c4e33c`. Apply [the browser camera patch](tools/native-overscan.patch) in
+that checkout and run its `tools/build.sh` with Emscripten 3.1.74. The package
+command verifies each file against the current profile.
 
 ```sh
-python3 tools/build.py package /path/to/legacy-site "/path/to/Dune Sega.zip"
+python3 tools/build.py package /path/to/dune-source/web "/path/to/Dune Sega — оверскан.zip"
 ```
 
 See the [credits](web/CREDITS.txt) and [licenses](web/licenses/README.txt).
