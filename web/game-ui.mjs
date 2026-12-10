@@ -543,7 +543,7 @@ export class GameInterface {
     this.button('LANGUAGES',()=>this.openLanguages(),{...opts,id:'open-languages',feedback:true});
     this.button('HOW TO PLAY?',()=>this.openControls(),{...opts,id:'open-controls',feedback:true});
     if(this.platform)this.button('FILES & OFFLINE',()=>this.openPlatform(),{...opts,id:'open-platform',feedback:true});
-    if(scene==='options'&&!s.optionsInGame)this.button('SHARE BUILD',()=>shareGameBuild(this.art.language?.code),{...opts,id:'share-build-action',feedback:true});
+    if(scene==='options'&&!s.optionsInGame)this.button('SHARE',()=>shareGameBuild(this.art.language?.code),{...opts,id:'share-build-action',ariaLabel:'SHARE BUILD',feedback:true});
     if(scene==='pause'){this.button('RESTART',()=>this.restartMission(),{...opts,id:'restart-mission',ariaLabel:'Начать текущую миссию заново'});this.button('MAIN MENU',()=>this.confirmMainMenu(),{...opts,id:'main-menu',ariaLabel:'Главное меню'});}
     this.backButton(()=>scene==='pause'?this.requestRoute('map'):this.mainMenu(),{feedback:true,disabled:pending});
     // Browser capabilities change through their own events, not native polls.

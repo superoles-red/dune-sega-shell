@@ -181,4 +181,4 @@ html[data-app-standalone="true"][data-iphone-portrait-inset="true"]{
 .native-screen[data-view="controls"] .scene-footer{justify-content:space-between;background:transparent}
 @media(orientation:landscape) and (max-height:519px){.native-screen[data-view="controls"] .scene-shell{grid-template-rows:28px minmax(0,1fr) auto;gap:4px}}
 
-#share-build-action { outline: 1px solid #ffbd697d; outline-offset: -3px; }
+#share-build-action { outline: 2px solid #ffd08d; outline-offset: -4px; }
