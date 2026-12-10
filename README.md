@@ -13,8 +13,8 @@ import, reopen the install URL with `?package=replace`.
 ## Share a build
 
 Use **Options → Share** to send the installation link. Choose **Prepare ZIP**,
-then **Share ZIP** to open the system share menu. The recipient imports it once in the installed
-shell. Saves use their own export in **Files & Offline**.
+then **Share ZIP** on iPhone or **Save ZIP to Downloads** on Android. The
+recipient imports it once in the installed shell. Saves use their own export in **Files & Offline**.
 
 The current archive is **1.0**. Its verified profile is retained in
 `web/package-versions.json`. Register later profiles alongside it. Before
