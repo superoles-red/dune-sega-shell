@@ -9,7 +9,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / 'web'
 PUBLIC_SPECIAL = {
-    'app.webmanifest', 'package-profile.json', 'CREDITS.txt',
+    'app.webmanifest', 'package-versions.json', 'CREDITS.txt',
     'base-prototype/layout.mjs',
     'icons/dune-180.png', 'icons/dune-192.png', 'icons/dune-512.png',
 }
@@ -26,8 +26,17 @@ def encode(data):
 def public_file(name):
     path = PurePosixPath(name)
     return (name in PUBLIC_SPECIAL
+            or name in profile_paths()
             or len(path.parts) == 1 and path.suffix in {'.js', '.mjs', '.css', '.html'}
             or len(path.parts) == 2 and path.parts[0] == 'licenses' and path.suffix in {'.txt', '.md'})
+
+
+def profile_paths():
+    return [spec['path'] for spec in load_versions().values()]
+
+
+def load_versions():
+    return json.loads((WEB / 'package-versions.json').read_bytes())
 
 
 def profile_files():
@@ -39,7 +48,17 @@ def build_shell(output):
     output = output.resolve()
     if output.exists() and any(output.iterdir()):
         raise ValueError(f'Output directory is not empty: {output}')
-    private = profile_files()
+    private = set()
+    versions = load_versions()
+    if versions.get('1.0') != {'path': 'package-profile.json', 'id': 'f127fd4b5755fce629de937fc9c37e3dcf1b21295a13a8568c7d864166ebcec0'}:
+        raise ValueError('The 1.0 package profile must remain supported')
+    if digest((WEB / 'package-profile.json').read_bytes()) != '69129aa1553a2509899724631a499f1fb83920b41c45dc21d27ee0e4de671fe4':
+        raise ValueError('The 1.0 package profile changed')
+    for spec in versions.values():
+        profile = json.loads((WEB / spec['path']).read_bytes())
+        if profile['id'] != spec['id']:
+            raise ValueError('Invalid Dune package profile: ' + spec['path'])
+        private.update(profile['files'])
     payload = {}
     for file in sorted(WEB.rglob('*')):
         if file.is_dir():

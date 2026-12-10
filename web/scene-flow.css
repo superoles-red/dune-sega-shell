@@ -101,7 +101,7 @@
 body[data-fullscreen-control="hidden"] #native-menu.native-button{left:max(10px,env(safe-area-inset-left))}
 #global-fullscreen::after{content:"";position:absolute;inset:11px 12px;pointer-events:none;--native-ink:url('./ui-assets/screen-assets/ui/command-skin-normal-tl.png');background-image:var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink),var(--native-ink);background-position:top left,top right,bottom left,bottom right,top left,top right,bottom left,bottom right;background-size:10px 3px,10px 3px,10px 3px,10px 3px,3px 10px,3px 10px,3px 10px,3px 10px;background-repeat:no-repeat;image-rendering:pixelated}
 .scene-head{padding-left:56px;padding-right:56px}
-.native-screen[data-view="native"] #open-platform{grid-column:1/-1}
+.native-screen[data-view="native"] :is(#open-platform,#share-build-action){grid-column:1/-1}
 .home-tools{position:absolute;top:max(16px,calc(var(--app-safe-top) + 6px),var(--app-map-hud-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}
 .home-tools .native-button{width:104px;height:44px}
 
@@ -180,3 +180,5 @@ html[data-app-standalone="true"][data-iphone-portrait-inset="true"]{
 .native-screen[data-view="controls"] .scene-art{width:100%;height:auto;max-height:none;object-fit:contain;flex:none;margin-block:auto}
 .native-screen[data-view="controls"] .scene-footer{justify-content:space-between;background:transparent}
 @media(orientation:landscape) and (max-height:519px){.native-screen[data-view="controls"] .scene-shell{grid-template-rows:28px minmax(0,1fr) auto;gap:4px}}
+
+#share-build-action { outline: 1px solid #ffbd697d; outline-offset: -3px; }

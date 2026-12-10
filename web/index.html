@@ -30,7 +30,7 @@
 @media(max-height:420px){#launch{gap:12px}#launch .boot-logo{width:min(160px,42dvh);margin:0}}
 @keyframes boot-progress{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
 @media(prefers-reduced-motion:reduce){.boot-indeterminate #boot-fill{animation:none;width:100%;opacity:.5}}
-</style><link rel="stylesheet" href="modern-ui.css?v=20261208-menu" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"><link rel="stylesheet" href="scene-flow.css?v=20261208-menu" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"></head><body>
+</style><link rel="stylesheet" href="modern-ui.css?v=20261208-menu" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"><link rel="stylesheet" href="scene-flow.css?v=20261208-menu" media="print" fetchpriority="high" data-ui-style="pending" onload="this.media='all';this.dataset.uiStyle='ready'" onerror="this.dataset.uiStyle='error'"><link rel="stylesheet" href="share-build.css"></head><body>
 <canvas id="canvas" tabindex="0" aria-label="Оригинальная Dune Sega USA"></canvas>
 <div id="launch" data-boot-state="loading" role="status" aria-live="polite">
 <img class="boot-logo" src="./icons/dune-192.png?v=3" width="192" height="192" alt="Dune — The Battle for Arrakis">
@@ -55,6 +55,7 @@
   <button type="button">Choose ZIP</button>
   <input type="file" accept=".zip,application/zip" hidden>
   <p role="status"></p>
+  <button type="button" id="share-uninstalled">Share build</button>
  </div>
 </section>
 <button id="native-menu" class="game-control" hidden aria-label="Пауза — меню игры (Start)" title="Пауза — оригинальное меню игры">⋯</button>

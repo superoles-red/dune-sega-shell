@@ -6,7 +6,7 @@ export const UI_RU={
  'ReArrakis (MIT) — kruzeman, RROP and ReArrakis contributors':'ReArrakis (MIT) — kruzeman, RROP и участники проекта',
  'Shedevr (2003) — Dmitry “Dimok” Avilov, Oleg “Amorphous” Aksenov, STUDIO GRAND':'«Шедевр» (2003) — Дмитрий «Димок» Авилов, Олег «Amorphous» Аксенов, STUDIO GRAND',
  'ymfm — Aaron Giles and contributors':'ymfm — Аарон Джайлс и участники проекта','SDL2 and Emscripten':'SDL2 и Emscripten',
- 'FULL SCREEN':'ПОЛНЫЙ ЭКРАН','EXIT FULL SCREEN':'ОКОННЫЙ РЕЖИМ','FILES & OFFLINE':'ФАЙЛЫ И ОФЛАЙН',
+ 'FULL SCREEN':'ПОЛНЫЙ ЭКРАН','EXIT FULL SCREEN':'ОКОННЫЙ РЕЖИМ','FILES & OFFLINE':'ФАЙЛЫ И ОФЛАЙН','SHARE BUILD':'ПОДЕЛИТЬСЯ СБОРКОЙ',
  'COULD NOT SAVE. UPDATE CANCELLED.':'НЕ УДАЛОСЬ СОХРАНИТЬ ИГРУ. ОБНОВЛЕНИЕ ОТМЕНЕНО.',
  'DOWNLOAD SAVE':'СКАЧАТЬ СЕЙВ','LOAD SAVE FILE':'ЗАГРУЗИТЬ СЕЙВ','LOAD SAVE FILE?':'ЗАГРУЗИТЬ СЕЙВ?','LOAD':'ЗАГРУЗИТЬ',
  'INSTALL GAME':'УСТАНОВИТЬ ИГРУ','SOURCE CODE':'ИСХОДНЫЙ КОД',

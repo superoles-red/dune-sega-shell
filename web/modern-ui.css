@@ -137,3 +137,5 @@ button.native-button:focus-visible,button.building-cell:focus-visible{outline:2p
 .native-screen[data-view="native"][data-scene="pause"] .scene-actions,.native-screen[data-view="native"][data-scene="options"] .scene-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:56px;align-content:start}
 .native-screen[data-view="native"][data-scene="pause"] .scene-actions>#option-2,.native-screen[data-view="native"][data-scene="options"] .scene-actions>#option-2,.native-screen[data-view="native"][data-scene="pause"] .option-pair,.native-screen[data-view="native"][data-scene="options"] .option-pair{grid-column:1/-1}
 @media(max-height:519px){.native-screen[data-view="native"][data-scene="pause"] .scene-actions,.native-screen[data-view="native"][data-scene="options"] .scene-actions{grid-auto-rows:48px}}
+
+.share-build { --share-build-background: #1f1714; --share-build-accent: #ffbd69; }

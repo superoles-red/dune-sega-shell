@@ -1,7 +1,13 @@
+import {openShareBuild} from './share-build.mjs';
+import {cachedZipEntry,writeGameZip} from './game-zip.mjs';
+
 const scope = new URL('./', import.meta.url);
 const urlFor = name => new URL(name, scope).href;
 const packageCache = profile => 'dune-local-game:' + scope.pathname + ':' + profile.id;
 const readyMarker = urlFor('__dune_game_ready__');
+const packageMeta = 'dune-package-meta:' + scope.pathname;
+const selectedMarker = urlFor('__dune_game_selected__');
+let installedRequest;
 const decoder = new TextDecoder('utf-8', {fatal:true});
 
 const mimeTypes = {
@@ -9,12 +15,32 @@ const mimeTypes = {
  png:'image/png', svg:'image/svg+xml', wasm:'application/wasm', webp:'image/webp', woff2:'font/woff2',
 };
 
-export async function loadProfile(){
- const response=await fetch(urlFor('package-profile.json'));
- if(!response.ok)throw Error('Package manifest HTTP '+response.status);
- const profile=await response.json();
- if(profile.version!==1||!/^[0-9a-f]{64}$/.test(profile.id)||!profile.files?.['engine/dune_web.wasm'])throw Error('Invalid package manifest');
- return profile;
+export async function loadProfiles(){
+ const registry=await fetch(urlFor('package-versions.json')).then(response=>response.json());
+ return Promise.all(Object.entries(registry).map(async ([release,{path,id}])=>{
+  const profile=await fetch(urlFor(path)).then(response=>response.json());
+  if(profile.version!==1||profile.id!==id||!/^[0-9a-f]{64}$/.test(id)||!profile.files?.['engine/dune_web.wasm'])throw Error('Invalid package manifest');
+  return {...profile,release};
+ }));
+}
+
+// The old shell had no selection marker. Its ready v1 cache can be used as-is.
+export function installedProfile(profiles){
+ return installedRequest??=(async()=>{
+  const id=await (await caches.match(selectedMarker,{cacheName:packageMeta}))?.text();
+  const selected=profiles.find(profile=>profile.id===id);
+  if(selected&&await packageReady(selected))return selected;
+  for(const profile of profiles)if(await packageReady(profile))return profile;
+  return null;
+ })();
+}
+
+export async function exportGameZip(options){
+ const profile=await installedProfile(await loadProfiles());
+ if(!profile)return null;
+ const cache=await caches.open(packageCache(profile));
+ const files=Object.entries(profile.files).map(([path,{bytes}])=>cachedZipEntry(cache,urlFor(path),path,bytes));
+ return writeGameZip('Dune Sega - '+profile.release+'.zip',files,options);
 }
 
 export async function packageReady(profile){
@@ -59,13 +85,22 @@ function readZip(buffer, files){
  return contents;
 }
 
-export async function importPackage(file,profile,onProgress=()=>{}){
+export async function importPackage(file,profiles,onProgress=()=>{}){
  requireZip(file.size>=22&&file.size<=32*1024*1024);
- const entries=[...readZip(await file.arrayBuffer(),profile.files)];
- for(const [name,data] of entries){
-  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
-  requireZip(Array.from(hash,byte=>byte.toString(16).padStart(2,'0')).join('')===profile.files[name].sha256);
+ const buffer=await file.arrayBuffer();
+ let selected;
+ for(const profile of profiles){
+  let entries;
+  try{entries=[...readZip(buffer,profile.files)];}catch{continue;}
+  let valid=true;
+  for(const [name,data] of entries){
+   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+   if(Array.from(hash,byte=>byte.toString(16).padStart(2,'0')).join('')!==profile.files[name].sha256){valid=false;break;}
+  }
+  if(valid){selected={profile,entries};break;}
  }
+ requireZip(selected);
+ const {profile,entries}=selected;
  const cache=await caches.open(packageCache(profile));
  for(let i=0;i<entries.length;i+=8){
   await Promise.all(entries.slice(i,i+8).map(([name,data])=>{
@@ -77,15 +112,26 @@ export async function importPackage(file,profile,onProgress=()=>{}){
  // The marker is written only after all validated files are present. Imports
  // for this manifest always write the same bytes, including across tabs.
  await cache.put(readyMarker,new Response(profile.id));
+ await (await caches.open(packageMeta)).put(selectedMarker,new Response(profile.id));
 }
 
-export function mountPackageGate({profile,language,onReady}){
+export function shareGameBuild(language){
+ openShareBuild({
+  game:'Dune Sega',url:'https://superoles-red.github.io/dune-sega-shell/',
+  language,exportZip:exportGameZip,
+ });
+}
+
+export function mountPackageGate({profiles,language,onReady}){
  const gate=document.getElementById('package-gate'), title=gate.querySelector('h1');
  const picker=gate.querySelector('input'), button=gate.querySelector('button'), status=gate.querySelector('p');
  const ru=language==='ru';
  title.textContent=ru?'Добавить «Дюну»':'Add Dune';
  button.textContent=ru?'Выбрать ZIP':'Choose ZIP';
- status.textContent=ru?'Выбери Dune Sega.zip из iCloud Drive или «Файлов».':'Choose Dune Sega.zip from iCloud Drive or Files.';
+ status.textContent=ru?'Выберите ZIP сборки Dune Sega из «Файлов».':'Choose a Dune Sega build ZIP from Files.';
+ const share=document.getElementById('share-uninstalled');
+ share.textContent=ru?'Поделиться сборкой':'Share build';
+ share.onclick=()=>shareGameBuild(language);
  gate.hidden=false;
  button.onclick=()=>picker.click();
  picker.onchange=async()=>{
@@ -94,7 +140,7 @@ export function mountPackageGate({profile,language,onReady}){
   button.disabled=true;
   status.textContent=ru?'Проверяем пакет…':'Checking the package…';
   try{
-   await importPackage(file,profile,(loaded,total)=>{status.textContent=(ru?'Сохраняем игру ':'Storing the game ')+loaded+'/'+total;});
+   await importPackage(file,profiles,(loaded,total)=>{status.textContent=(ru?'Сохраняем игру ':'Storing the game ')+loaded+'/'+total;});
    onReady();
   }catch(error){
    console.warn('Dune package:',error);

@@ -22,21 +22,29 @@ const UPDATE_PAGE = new URL('update.html', SCOPE).pathname;
 const UPDATE_SCRIPT = new URL('update-game.mjs', SCOPE).pathname;
 const RELEASE_PATH = new URL('release.json', SCOPE).pathname;
 const gameProfiles = new Map();
-function localGameProfile(version, shellCache) {
+const packagePins = 'dune-package-pins:' + SCOPE.pathname;
+const packagePin = client => canonical('__dune_game_client__/' + client);
+
+function localGameProfiles(version, shellCache) {
   if (!gameProfiles.has(version)) gameProfiles.set(version, (async () => {
-    const response = await shellCache.match(canonical('package-profile.json'));
-    return response ? response.json() : null;
+    const response = await shellCache.match(canonical('package-versions.json'));
+    const paths = response ? Object.values(await response.json()).map(profile => profile.path) : ['package-profile.json'];
+    return (await Promise.all(paths.map(async path => {
+      return (await shellCache.match(canonical(path)))?.json();
+    }))).filter(Boolean);
   })());
   return gameProfiles.get(version);
 }
-async function localGameAsset(version, shellCache, name) {
-  const profile = await localGameProfile(version, shellCache);
-  if (!profile || !Object.hasOwn(profile.files, name)) return null;
-  const cacheName = 'dune-local-game:' + SCOPE.pathname + ':' + profile.id;
-  if (await caches.has(cacheName)) {
-    const cache = await caches.open(cacheName);
-    if (await cache.match(canonical('__dune_game_ready__'))) {
-      const file = await cache.match(canonical(name));
+async function localGameAsset(version, shellCache, name, client) {
+  const profiles = await localGameProfiles(version, shellCache);
+  if (!profiles.some(profile => Object.hasOwn(profile.files, name))) return null;
+  const pin = profiles.length > 1 ? await caches.match(packagePin(client), {cacheName: packagePins}) : null;
+  const id = await pin?.text();
+  const profile = id ? profiles.find(candidate => candidate.id === id) : profiles[0];
+  if (profile && Object.hasOwn(profile.files, name)) {
+    const cacheName = 'dune-local-game:' + SCOPE.pathname + ':' + profile.id;
+    if (await caches.match(canonical('__dune_game_ready__'), {cacheName})) {
+      const file = await caches.match(canonical(name), {cacheName});
       if (file) return file;
     }
   }
@@ -261,6 +269,26 @@ self.addEventListener('message', event => {
     })());
     return;
   }
+  if (event.data?.type === 'DUNE_PIN_PACKAGE' && event.ports?.[0]) {
+    event.waitUntil((async () => {
+      const state = await clientVersions();
+      const client = event.source?.id;
+      if (!client) return false;
+      const version = state.clientVersions[client] || state.previousVersion || VERSION;
+      const profiles = await localGameProfiles(version, await caches.open(CACHE_PREFIX + version));
+      const profile = profiles.find(item => item.id === event.data.id);
+      if (!profile) return false;
+      if (profiles.length > 1) {
+        const cache = await caches.open(packagePins);
+        await cache.put(packagePin(client), new Response(profile.id));
+        const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+        const live = new Set(windows.map(window => packagePin(window.id)));
+        for (const key of await cache.keys()) if (!live.has(key.url)) await cache.delete(key);
+      }
+      return true;
+    })().catch(() => false).then(ok => event.ports[0].postMessage(ok)));
+    return;
+  }
   if (event.data?.type !== 'DUNE_OFFLINE_STATUS') return;
   event.waitUntil((async () => {
     const ready = !!await (await caches.open(CACHE_NAME)).match(READY_URL);
@@ -283,7 +311,7 @@ self.addEventListener('fetch', event => {
       const cache = await caches.open(CACHE_PREFIX + version);
       const name = url.pathname.slice(SCOPE.pathname.length);
       const cached = await cache.match(canonical(name));
-      return cached || await localGameAsset(version, cache, name) || fetch(request);
+      return cached || await localGameAsset(version, cache, name, event.clientId) || fetch(request);
     })());
     return;
   }

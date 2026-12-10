@@ -10,6 +10,18 @@ copies can run offline. Use **Options → Files & Offline → Load Save File** t
 restore a save exported from the prior Dune Sega build. To retry a package
 import, reopen the install URL with `?package=replace`.
 
+## Share a build
+
+Use **Options → Share build** to send the installation link and save or share a
+ZIP of the installed game. The recipient imports it once in the installed
+shell. Saves use their own export in **Files & Offline**.
+
+The current archive is **1.0**. Its verified profile is retained in
+`web/package-versions.json`. Register later profiles alongside it. Before
+releasing the shell, verify both a fresh 1.0 import and an update with 1.0
+already installed. Import a locally exported ZIP on a second installation
+and launch it offline.
+
 ## Build and test
 
 ```sh
