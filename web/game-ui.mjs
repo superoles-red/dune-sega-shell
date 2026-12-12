@@ -493,7 +493,7 @@ export class GameInterface {
    if(!this.curtain.active){this.cancelGesture();this.curtain.cover({instant:true,loading:false});}
    this.waitingForFrame=true;return;
   }
-  if(s.battlePresentation){this.artLock=null;this.element.hidden=true;this.displayed='map';this.waitingForFrame=false;if(this.curtain.active)this.revealAfterPaint=true;return;}
+  if(s.battlePresentation){this.artLock=null;if(!this.element.hidden)this.element.hidden=true;this.displayed='map';this.waitingForFrame=false;if(this.curtain.active)this.revealAfterPaint=true;return;}
   if(s.scene==='building'&&!this.building.active){if(!this.waitingForFrame&&!this.curtain.active)this.curtain.cover({instant:this.element.hidden});this.waitingForFrame=true;return;}
   // A fast native loader may finish between polls. If its first observed map
   // is still unready, mask it immediately rather than fading out map pixels
@@ -508,7 +508,7 @@ export class GameInterface {
   if(s.scene==='password'){this.mainMenu({house:validHouse(s.houseId)?s.houseId:this.selectedHouse});return;}
   if(s.scene==='main'||s.scene==='title'||s.scene==='boot'){this.showHome();this.curtain.reveal();return;}
   if(s.scene==='house'&&!s.pending){this.showHouses();this.curtain.reveal();return;}
-  if(s.scene==='map'&&ready(s)||this.building.active){this.element.hidden=true;const next=this.building.active?'building':'map';if(next!==this.displayed){if(!this.curtain.active)this.curtain.cover({instant:true});this.displayed=next;this.revealAfterPaint=true;}else if(this.waitingForFrame)this.revealAfterPaint=true;this.waitingForFrame=false;return;}
+  if(s.scene==='map'&&ready(s)||this.building.active){if(!this.element.hidden)this.element.hidden=true;const next=this.building.active?'building':'map';if(next!==this.displayed){if(!this.curtain.active)this.curtain.cover({instant:true});this.displayed=next;this.revealAfterPaint=true;}else if(this.waitingForFrame)this.revealAfterPaint=true;this.waitingForFrame=false;return;}
   const next=s.scene;if(!SEQUENCE.has(next)&&next!==this.displayed&&!this.curtain.active)this.curtain.cover();this.showNative(s);this.displayed=next;if(presentationReady(s)&&(this.waitingForFrame||this.curtain.active))this.revealAfterPaint=true;this.waitingForFrame=false;
  }
  resizeLockedArt(){
@@ -536,6 +536,13 @@ export class GameInterface {
  }
  showNative(s,pending=false){
   const scene=s.scene,key=[scene,s.inputKind,s.inputReady,s.presentationFullFrame,s.presentationPhase,s.confirmStyle,s.houseId,s.optionsInGame,(s.choiceLabels||[]).join(','),terminal(s),pending].join(':');
+  // Static screens still observe native audio changes. Scene transitions,
+  // input readiness and pending requests invalidate the key above.
+  if((scene==='pause'||scene==='options')&&key===this.lastNativeKey&&!this.element.hidden&&this.element.dataset.optionsLayout==='true'){
+   this.visibleNative=s;
+   this.refreshAudioLabels(s);
+   return;
+  }
   if(key!==this.lastNativeKey){this.lastNativeKey=key;this.clear('native',TITLE[scene]||'DUNE');this.element.dataset.scene=scene;
    const opts={feedback:false,disabled:pending||s.inputReady===false};
    if(scene==='options'||scene==='pause'){
@@ -545,7 +552,8 @@ export class GameInterface {
     if(this.platform)this.button('FILES & OFFLINE',()=>this.openPlatform(),{...opts,id:'open-platform',feedback:true});
     if(scene==='options'&&!s.optionsInGame)this.button('SHARE',()=>shareGameBuild(this.art.language?.code),{...opts,id:'share-build-action',ariaLabel:'SHARE BUILD',tone:'confirm',feedback:true});
     if(scene==='pause'){this.button('RESTART',()=>this.restartMission(),{...opts,id:'restart-mission',ariaLabel:'Начать текущую миссию заново'});this.button('MAIN MENU',()=>this.confirmMainMenu(),{...opts,id:'main-menu',ariaLabel:'Главное меню'});}
-    this.backButton(()=>scene==='pause'?this.requestRoute('map'):this.mainMenu(),{feedback:true,disabled:pending});
+    if(scene==='pause')this.button('CONTINUE',()=>this.requestRoute('map'),{id:'resume-mission',tone:'confirm',feedback:true,disabled:pending},this.footer);
+    else this.backButton(()=>this.mainMenu(),{feedback:true,disabled:pending});
     // Browser capabilities change through their own events, not native polls.
     // Refresh once for the newly built options, leaving sound labels live.
     this.refreshPlatform();
@@ -573,7 +581,7 @@ export class GameInterface {
  }
  drawBackdrop(){
   const b=this.element.getBoundingClientRect(),w=Math.round(b.width),h=Math.round(b.height),scene=this.element.dataset.scene||'',r=this.art.skin.screens?.[scene];
-  const results=this.view==='completion'||this.view==='native'&&scene==='results',shade=results&&this.frame.valid&&this.view==='native'?Array.from(this.frame.data.data.subarray(0,3)).join(' '):'',background=(this.view==='native'&&(scene==='campaign'||this.state.presentationPhase==='briefing_exit'))||['home','missions','replay'].includes(this.view)?'native-black':this.view==='native'?(r?.background||'native-black'):'title-background',key=[this.view,scene,w,h,background,shade].join(':');if(key===this.paintKey)return;this.paintKey=key;const d=Math.min(devicePixelRatio||1,3);this.backdrop.width=w*d;this.backdrop.height=h*d;const c=this.backdrop.getContext('2d');c.scale(d,d);c.imageSmoothingEnabled=false;c.fillStyle='#000';c.fillRect(0,0,w,h);if(this.view==='native'&&['options','pause'].includes(scene)){drawOptionsScene({ctx:c,art:this.art,width:w,height:h,state:this.visibleNative||this.state});this.drawCaption();return;}const sky=results?this.art.part('pause-options-sky-sample','screen'):null;if(sky){if(shade){c.fillStyle='rgb('+shade+')';c.fillRect(0,0,w,h);}else this.art.repeat(c,sky,0,0,w,h);this.drawCaption();return;}const im=this.art.part(background,'screen');if(im){const scale=Math.min(w/im.width,h/im.height);c.drawImage(im,(w-im.width*scale)/2,0,im.width*scale,im.height*scale);}this.drawCaption();
+  const results=this.view==='completion'||this.view==='native'&&scene==='results',shade=results&&this.frame.valid&&this.view==='native'?Array.from(this.frame.data.data.subarray(0,3)).join(' '):'',background=(this.view==='native'&&(scene==='campaign'||this.state.presentationPhase==='briefing_exit'))||['home','missions','replay'].includes(this.view)?'native-black':this.view==='native'?(r?.background||'native-black'):'title-background',key=[this.view,scene,w,h,background,shade].join(':');if(key===this.paintKey)return;this.paintKey=key;const d=Math.min(devicePixelRatio||1,3);this.backdrop.width=w*d;this.backdrop.height=h*d;const c=this.backdrop.getContext('2d');c.scale(d,d);c.imageSmoothingEnabled=false;c.fillStyle='#000';c.fillRect(0,0,w,h);if(this.view==='native'&&['options','pause'].includes(scene)){drawOptionsScene({ctx:c,art:this.art,width:w,height:h,area:this.hero.getBoundingClientRect()});this.drawCaption();return;}const sky=results?this.art.part('pause-options-sky-sample','screen'):null;if(sky){if(shade){c.fillStyle='rgb('+shade+')';c.fillRect(0,0,w,h);}else this.art.repeat(c,sky,0,0,w,h);this.drawCaption();return;}const im=this.art.part(background,'screen');if(im){const scale=Math.min(w/im.width,h/im.height);c.drawImage(im,(w-im.width*scale)/2,0,im.width*scale,im.height*scale);}this.drawCaption();
  }
  updateFrame({textless=false,resultLabels=false,sceneLabels=false}={}){
   if(!this.isReady())return false;const serial=this.Module._dune_web_frame_serial?.(),key=[serial,textless,resultLabels,sceneLabels,this.liveText,this.state.scene,this.state.presentationPhase].join(':');

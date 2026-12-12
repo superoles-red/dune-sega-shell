@@ -1,5 +1,7 @@
 import {UI_RU,ACCESSIBLE_EN} from './locale-ui-ru.mjs?v=20261123-support';
 
+import {installLanguage} from './install-gate.mjs?v=20261123-install-first';
+
 export const LANGUAGE_KEY='dune-sega-language-v1';
 export const LANGUAGES=[{code:'en',label:'English'},{code:'ru',label:'Русский'}];
 export const normaliseText=value=>String(value??'').replace(/\s+/g,' ').trim();
@@ -8,8 +10,7 @@ const typeSafe=value=>String(value??'').replace(/[“”«»]/g,'"').replace(/[�
 
 export class GameLanguage {
  constructor({storage}={}){
-  this.storage=storage;this.code='en';this.revision=0;this.listeners=new Set();this.lookup=new Map();this.catalogues={};
-  try{const saved=storage?.getItem(LANGUAGE_KEY);if(LANGUAGES.some(l=>l.code===saved))this.code=saved;}catch{}
+  this.storage=storage;this.code=installLanguage(globalThis.navigator,storage);this.revision=0;this.listeners=new Set();this.lookup=new Map();this.catalogues={};
  }
  async load(){
   const base=new URL('./language-assets/',import.meta.url),read=async url=>{const r=await fetch(url);if(!r.ok)throw Error('Language asset '+r.status);return r.json();};
@@ -28,8 +29,11 @@ export class GameLanguage {
  publishDocumentLanguage(){if(typeof document!=='undefined'&&document.documentElement)document.documentElement.lang=this.code;}
  onChange(listener){this.listeners.add(listener);return()=>this.listeners.delete(listener);}
  setLanguage(code){
-  if(!LANGUAGES.some(l=>l.code===code)||code===this.code)return false;
-  this.code=code;++this.revision;try{this.storage?.setItem(LANGUAGE_KEY,code);}catch{}
+  if(!LANGUAGES.some(l=>l.code===code))return false;
+  // An explicit choice should survive a change of system language.
+  try{this.storage?.setItem(LANGUAGE_KEY,code);}catch{}
+  if(code===this.code)return false;
+  this.code=code;++this.revision;
   this.publishDocumentLanguage();for(const f of this.listeners)f(code);return true;
  }
  text(value){

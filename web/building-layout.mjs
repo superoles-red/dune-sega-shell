@@ -16,14 +16,21 @@ export function buildingLayoutFor(width,height,state,cssScale=2){
  const gapX=4,gapY=2,maxW=180/cssScale,maxH=136/cssScale;
  const cellW=Math.floor(Math.min((v.w-gapX*2)/3,maxW));
  const cellH=Math.max(24,Math.ceil(44/cssScale),Math.min(L.cells[0]?.h||24,Math.ceil(cellW*.75),Math.floor(maxH)));
+ // Show item names only in unused portrait space. Never shrink
+ // an icon or add scrolling to make room for captions.
+ const labelRows=Array.from({length:rows},(_,row)=>(state?.cells||[]).slice(row*3,row*3+3)
+  .some(cell=>cell.clickable&&cell.kind!=='command'&&cell.name));
+ const extra=12;
+ const room=!L.wide&&state?.context!==3&&rows*cellH+(rows-1)*gapY+labelRows.filter(Boolean).length*extra<=v.h;
+ L.rowHeights=labelRows.map(show=>cellH+(room&&show?extra:0));
  const x0=v.x+Math.floor((v.w-(cellW*3+gapX*2))/2);
  L.cells=Array.from({length:count},(_,i)=>{
-  const x=x0+(i%3)*(cellW+gapX),y=v.y+Math.floor(i/3)*(cellH+gapY);
+  const row=Math.floor(i/3),x=x0+(i%3)*(cellW+gapX),y=v.y+L.rowHeights.slice(0,row).reduce((sum,h)=>sum+h+gapY,0);
   const scale=Math.max(1,Math.min(3,Math.floor(Math.min(cellW/32,cellH/24)*2)/2));
-  return {x,y,w:cellW,h:cellH,scale,art:{x:x+(cellW-32*scale)/2,y:y+(cellH-24*scale)/2,w:32*scale,h:24*scale}};
+  return {x,y,w:cellW,h:cellH,caption:L.rowHeights[row]-cellH,scale,art:{x:x+(cellW-32*scale)/2,y:y+(cellH-24*scale)/2,w:32*scale,h:24*scale}};
  });
  L.gridX=x0-v.x;L.gridWidth=cellW*3+gapX*2;
- L.gridHeight=rows*cellH+(rows-1)*gapY;
+ L.gridHeight=L.rowHeights.reduce((sum,h)=>sum+h,0)+(rows-1)*gapY;
  if(state?.context===3){L.cabinet.h=Math.min(L.cabinet.h,L.gridHeight+32);v.h=L.cabinet.h-32;}
  L.contentHeight=L.gridHeight;L.scrollLimit=Math.max(0,L.contentHeight-v.h);
  return L;

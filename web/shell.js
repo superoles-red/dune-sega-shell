@@ -112,13 +112,18 @@ function selectMapObject(x,y){
  if(!result&&previous&&hit.target?.ready&&hit.target.own&&hit.target.pointer===previous.yard&&hit.target.id===previous.id)pendingReadyYard=previous;
  return result;
 }
+function showControl(element,visible){
+ const hidden=!visible;
+ if(element.hidden!==hidden)element.hidden=hidden;
+}
 function renderTargetActions(s=targetMode.snapshot()){
  const shown=s.active&&!gameUI?.capturesInput&&!!latestCamera.map;
- targetConfirm.hidden=!shown||lastPointerKind==='mouse';targetCancel.hidden=!shown;
- targetConfirm.disabled=!s.canConfirm;
+ showControl(targetConfirm,shown&&lastPointerKind!=='mouse');showControl(targetCancel,shown);
+ const disabled=!s.canConfirm;
+ if(targetConfirm.disabled!==disabled)targetConfirm.disabled=disabled;
  const label=s.mode==='power'?'ATTACK':'PLACE';
- targetConfirmView?.update(label,{disabled:!s.canConfirm,ariaLabel:label,tone:s.mode==='power'?'attack':'confirm'});
- if(shown){actionPanel.hidden=false;actionButton.hidden=true;}
+ targetConfirmView?.update(label,{disabled,ariaLabel:label,tone:s.mode==='power'?'attack':'confirm'});
+ if(shown){showControl(actionPanel,true);showControl(actionButton,false);}
  document.body.classList.toggle('targeting',shown);
 }
 function syncTargetMode(camera,campaign){
@@ -137,7 +142,6 @@ function syncTargetMode(camera,campaign){
   const id=powerIdentity(),r=canvas.getBoundingClientRect(),p=lastPointerPoint&&screenWorld(lastPointerPoint.x,lastPointerPoint.y)?lastPointerPoint:{x:r.width/2,y:r.height/2};
   if(id&&targetMode.beginPower(id,p.x,p.y))orders.cancel();
  }
- renderTargetActions();
 }
 function confirmTarget(){if(!ready||!targetMode.active)return;stopPanMotion();resumeAudio();targetMode.confirm();pollState();}
 function cancelTarget(){if(!ready)return;cancelGesture();targetMode.cancel('reset');pollState();}
@@ -299,9 +303,11 @@ function pollState(){
   if(!legacyMode)orderFeedback.observe(latestActions,{blocked:!ready||!!gameUI?.capturesInput});
   if(qaMode){document.getElementById('target-state').textContent=JSON.stringify({...targetMode.snapshot(),pendingReadyYard});document.getElementById('campaign-state').textContent=JSON.stringify(campaign);document.getElementById('building-ui-state').textContent=JSON.stringify(building);document.getElementById('interface-state').textContent=JSON.stringify(gameUI?.debug()||{});}
   const canvasVisible=legacyMode||!gameUI||gameUI.element.hidden&&!gameUI.building.active&&!gameUI.tutorial?.active;if(ready&&canvasVisible!==lastCanvasVisible){lastCanvasVisible=canvasVisible;Module._dune_web_canvas_visible?.(canvasVisible?1:0);}
-  menuButton.hidden=!ready||!camera.map||!!gameUI?.capturesInput;
+  showControl(menuButton,ready&&camera.map&&!gameUI?.capturesInput);
   syncFullscreenControl();
-  const action=contextAction(latestActions);actionPanel.hidden=!!gameUI?.capturesInput||!camera.map||(!action&&!targetMode.active);actionButton.hidden=!action||targetMode.active;
+  const action=contextAction(latestActions);
+  showControl(actionPanel,!gameUI?.capturesInput&&camera.map&&(action||targetMode.active));
+  showControl(actionButton,action&&!targetMode.active);
   const kind=action?.kind||'none';if(kind!==lastActionKind){lastActionKind=kind;actionButton.dataset.action=kind;actionButton.setAttribute('aria-label',action?.aria||'Особое действие');actionButton.title=action?.aria||'';if(actionView)actionView.update(action?.label||'ACTION',{ariaLabel:action?.aria||'Особое действие'});else actionButton.textContent=action?.label||'ACTION';}
   renderTargetActions();inputCheck?.refresh();
 

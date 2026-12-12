@@ -77,7 +77,7 @@
  const panel=document.getElementById('launch'),label=document.getElementById('boot-label'),heading=document.getElementById('boot-heading'),text=document.getElementById('boot-text'),canvas=document.getElementById('boot-bitmap'),bar=document.getElementById('boot-progress'),fill=document.getElementById('boot-fill'),retry=document.getElementById('boot-retry');
  if(!panel||!text)return;
  panel.dataset.startedMs=String(Math.round(window.performance?.now?.()||0));
- let russian=false;try{russian=localStorage.getItem('dune-sega-language-v1')==='ru';}catch{}
+ let russian=/^ru(?:-|$)/i.test(navigator.language);try{const saved=localStorage.getItem('dune-sega-language-v1');if(saved==='ru'||saved==='en')russian=saved==='ru';}catch{}
  const words=russian?{loading:'ЗАГРУЗКА DUNE',catalogue:'ПОДГОТОВКА ГРАФИКИ',interface:'ПОДГОТОВКА ИНТЕРФЕЙСА',graphics:'ГРАФИКА',offline:'ЗАГРУЗКА ДЛЯ ИГРЫ БЕЗ СЕТИ',engine:'ПОДГОТОВКА ИГРЫ',error:'НЕ УДАЛОСЬ ЗАГРУЗИТЬ ИГРУ',retry:'ПОВТОРИТЬ',connection:'ПРОВЕРЬТЕ ПОДКЛЮЧЕНИЕ И ПОВТОРИТЕ ПОПЫТКУ'}:{loading:'LOADING DUNE',catalogue:'PREPARING GRAPHICS',interface:'PREPARING INTERFACE',graphics:'GRAPHICS',offline:'DOWNLOADING OFFLINE GAME',engine:'PREPARING GAME',error:'COULD NOT LOAD THE GAME',retry:'TRY AGAIN',connection:'CHECK YOUR CONNECTION AND TRY AGAIN'};
  let complete=false,failed=false,frame=0,styles;
  const set=value=>{if(!complete)text.textContent=value;};

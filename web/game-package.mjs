@@ -50,8 +50,9 @@ export async function packageReady(profile){
  return !!marker&&await marker.text()===profile.id&&!!await cache.match(urlFor('engine/dune_web.wasm'));
 }
 
+class InvalidPackage extends Error {}
 function requireZip(value){
- if(!value)throw Error('Invalid Dune package');
+ if(!value)throw new InvalidPackage('Invalid Dune package');
 }
 
 // The personal archive uses ordinary stored ZIP records. Verify its entire
@@ -126,9 +127,10 @@ export function mountPackageGate({profiles,language,onReady}){
  const gate=document.getElementById('package-gate'), title=gate.querySelector('h1');
  const picker=gate.querySelector('input'), button=gate.querySelector('button'), status=gate.querySelector('p');
  const ru=language==='ru';
+ gate.lang=language;
  title.textContent=ru?'Добавить «Дюну»':'Add Dune';
  button.textContent=ru?'Выбрать ZIP':'Choose ZIP';
- status.textContent=ru?'Выберите ZIP сборки Dune Sega из «Файлов».':'Choose a Dune Sega build ZIP from Files.';
+ status.textContent=ru?'Выберите «Dune Sega.zip» в «Файлах». Это нужно сделать один раз.':'Select Dune Sega.zip in Files. You only need to do this once.';
  const share=document.getElementById('share-uninstalled');
  share.textContent=ru?'Поделиться сборкой':'Share build';
  share.onclick=()=>shareGameBuild(language);
@@ -144,8 +146,13 @@ export function mountPackageGate({profiles,language,onReady}){
    onReady();
   }catch(error){
    console.warn('Dune package:',error);
-   status.textContent=ru?'Не удалось открыть пакет. Проверь версию ZIP и свободное место.':
-    'Could not open the package. Check the ZIP version and available storage.';
+   if(error instanceof InvalidPackage){
+    status.textContent=ru?'Не удалось открыть пакет. Выберите полный совместимый ZIP игры Dune Sega.':
+     'Could not open the package. Select a complete, compatible Dune Sega ZIP.';
+   }else{
+    status.textContent=ru?'Не удалось сохранить игру. Проверьте доступ к файлу и свободное место.':
+     'Could not save the game. Check file access and available storage.';
+   }
    button.disabled=false;
   }
  };
