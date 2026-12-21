@@ -10,6 +10,19 @@ copies can run offline. Use **Options → Files & Offline → Load Save File** t
 restore a save exported from the prior Dune Sega build. To retry a package
 import, reopen the install URL with `?package=replace`.
 
+## Recover an installed game
+
+Keep the Home Screen icon and connect to the internet. Open the game and
+give it time to repair missing interface files. If the old error screen
+remains, close the app from the app switcher and reopen the same icon.
+Choose the original **Dune Sega.zip** only if the game asks for it.
+Clearing website data can erase local progress.
+
+The worker checks the shell on launch and verifies downloaded files against
+the current build. If the package marker is missing, the importer verifies
+the surviving files on the device before restoring it. Missing personal files
+require the local ZIP. The repair never downloads personal files or edits saves.
+
 ## Share a build
 
 Use **Options → Share** to send the installation link. Choose **Prepare ZIP**,

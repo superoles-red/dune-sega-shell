@@ -96,14 +96,31 @@ export class BrowserFeatures {
   this.installPrompt=null;await prompt.prompt();const choice=await prompt.userChoice;this.emit();return choice?.outcome==='accepted'?'accepted':'cancelled';
  }
  async ensureOffline(){
+  const service=this.nav?.serviceWorker;
+  const startingController=service?.controller;
   try{
-   const registration=await this.nav?.serviceWorker?.getRegistration?.('./');
+   const registration=await service?.getRegistration?.('./');
    if(registration?.active){
     const confirmed=await this.confirmOffline(registration.active);
     Object.assign(this.state,confirmed,{status:'ready',preparing:false});this.emit();return this.snapshot();
    }
   }catch{/* First launch or an evicted cache needs a verified download. */}
-  return this.prepareOffline();
+  const result=await this.prepareOffline();
+  // A fully downloaded candidate may still be waiting for the broken
+  // controller to let go. Never ask that old worker for private game files.
+  if(startingController&&service.controller===startingController&&this.targetWorker!==startingController){
+   await new Promise((resolve,reject)=>{
+    const finish=()=>{
+     clearTimeout(timer);service.removeEventListener('controllerchange',finish);
+     if(service.controller&&service.controller!==startingController)resolve();
+     else reject(Error('offline-reopen'));
+    };
+    const timer=setTimeout(finish,8000);
+    service.addEventListener('controllerchange',finish);
+    if(service.controller!==startingController)finish();
+   });
+  }
+  return result;
  }
  async prepareOffline(){
   if(this.pending)return this.pending;

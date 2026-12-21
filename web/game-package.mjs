@@ -46,8 +46,27 @@ export async function exportGameZip(options){
 export async function packageReady(profile){
  if(!await caches.has(packageCache(profile)))return false;
  const cache=await caches.open(packageCache(profile));
+ const names=Object.keys(profile.files);
+ const present=new Set((await cache.keys()).map(key=>key.url));
+ if(names.some(name=>!present.has(urlFor(name))))return false;
  const marker=await cache.match(readyMarker);
- return !!marker&&await marker.text()===profile.id&&!!await cache.match(urlFor('engine/dune_web.wasm'));
+ if(marker&&await marker.text()===profile.id)return !!await cache.match(urlFor('engine/dune_web.wasm'));
+ // Recover an orphaned package only after checking every personal file.
+ for(let i=0;i<names.length;i+=6){
+  const valid=await Promise.all(names.slice(i,i+6).map(async name=>{
+   const file=await cache.match(urlFor(name));
+   return file?.ok&&matchesFile(await file.arrayBuffer(),profile.files[name]);
+  }));
+  if(!valid.every(Boolean))return false;
+ }
+ await cache.put(readyMarker,new Response(profile.id));
+ return true;
+}
+
+async function matchesFile(data,spec){
+ if(data.byteLength!==spec.bytes)return false;
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+ return Array.from(hash,byte=>byte.toString(16).padStart(2,'0')).join('')===spec.sha256;
 }
 
 class InvalidPackage extends Error {}
@@ -95,8 +114,7 @@ export async function importPackage(file,profiles,onProgress=()=>{}){
   try{entries=[...readZip(buffer,profile.files)];}catch{continue;}
   let valid=true;
   for(const [name,data] of entries){
-   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
-   if(Array.from(hash,byte=>byte.toString(16).padStart(2,'0')).join('')!==profile.files[name].sha256){valid=false;break;}
+   if(!await matchesFile(data,profile.files[name])){valid=false;break;}
   }
   if(valid){selected={profile,entries};break;}
  }

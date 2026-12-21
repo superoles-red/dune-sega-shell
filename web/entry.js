@@ -54,10 +54,11 @@ async function launch(){
   navigator.serviceWorker.controller.postMessage({type:'DUNE_PIN_PACKAGE',id:profile.id},[channel.port2]);
  });
  if(!pinned)throw Error('Could not select the installed game package');
+ startup.allowImport?.();
  if(diagnostics.legacy)startup.legacy();
  preload('./ui-assets/runtime-atlas.png?v=20261113-feedback','image');
  preload('./engine/dune_web.wasm?v=730bed669fe687f3','fetch');
  await import('./shell.js?v=20261123-install-first');
 }
 
-launch().catch(error=>{console.warn('Dune startup:',error);startup.fail();});
+launch().catch(error=>{console.warn('Dune startup:',error);startup.fail(error);});

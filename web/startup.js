@@ -27,7 +27,14 @@
  label.textContent=words.loading;retry.textContent=words.retry;set(words.catalogue);
  for(const locale of ['en','ru']){const image=new Image();image.onload=()=>{images[locale]=image;last='';paint();};image.src=font[locale].image;}
  retry.addEventListener('click',()=>location.reload());
+ const replace=document.getElementById('boot-replace');
+ let canImport=false;
+ if(replace){
+  replace.textContent=russian?'ВЫБРАТЬ ZIP':'CHOOSE ZIP';
+  replace.addEventListener('click',()=>location.replace('./?package=replace'));
+ }
  const api=window.duneStartup={
+  allowImport(){canImport=true;},
   stylesReady(){
    if(styles)return styles;
    const links=[...document.querySelectorAll('link[data-ui-style]')];
@@ -55,7 +62,14 @@
    label.classList.remove('boot-accessible');text.classList.remove('boot-accessible');text.textContent='SEGA GENESIS · USA';
   },
   finish(){if(failed)return;complete=true;panel.dataset.readyMs=String(Math.round(window.performance?.now?.()||0));if(frame)cancelAnimationFrame(frame);frame=0;panel.hidden=true;},
-  fail(){if(complete)return;failed=true;panel.dataset.bootState='error';label.textContent=words.error;set(words.connection);bar.hidden=true;retry.hidden=false;},
+  fail(error){
+   if(complete)return;
+   failed=true;panel.dataset.bootState='error';label.textContent=words.error;
+   if(error?.message==='offline-reopen')set(russian?'ЗАКРОЙТЕ И СНОВА ОТКРОЙТЕ DUNE':'CLOSE AND REOPEN DUNE');
+   else set(canImport?(russian?'ПОВТОРИТЕ ИЛИ ВЫБЕРИТЕ DUNE SEGA.ZIP':'RETRY OR CHOOSE DUNE SEGA.ZIP'):words.connection);
+   bar.hidden=true;retry.hidden=false;
+   if(replace)replace.hidden=!canImport;
+  },
  };
  window.addEventListener('error',event=>{if(!complete&&(event.target?.tagName==='SCRIPT'||event.target?.tagName==='LINK'&&event.target.getAttribute('data-ui-style')!==null||event.filename?.includes('shell.js')))api.fail();},true);
 })();

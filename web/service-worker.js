@@ -173,18 +173,28 @@ async function reportInstallFailure(error, extra = {}) {
     installErrorReported = true;
   } catch {}
 }
-async function installPackage() {
+async function installPackage(repair = false) {
   if (!PRECACHE.length || VERSION.startsWith('__')) throw Error('Offline package has not been built');
   // A failed candidate never deletes the preceding, still-active version.
   const cache = await caches.open(CACHE_NAME);
-  const alreadyReady = !!(await cache.match(READY_URL));
+  const marker = await cache.match(READY_URL);
+  const ready = await marker?.json().catch(() => null);
+  const alreadyReady = ready?.version === VERSION && ready?.files === PRECACHE.length;
+  const present = new Set((await cache.keys()).map(request => request.url));
+  const missing = PRECACHE.filter(asset => !present.has(canonical(asset.path)));
+  if (alreadyReady && !missing.length) return;
   const previous = await completedPreviousCaches();
-  let next = 0, loaded = 0, bytes = 0, failure = null;
+  // A missing marker requires verifying the surviving local bytes. Never
+  // erase a partially readable active cache when the connection goes away.
+  if (!alreadyReady && present.size) previous.unshift(cache);
+  const needed = alreadyReady ? missing : PRECACHE;
+  let next = 0, loaded = PRECACHE.length - needed.length;
+  let bytes = TOTAL_BYTES - needed.reduce((sum, asset) => sum + asset.bytes, 0), failure = null;
   await broadcast(summary('downloading', {loaded, bytes}));
   const download = async () => {
-    while (!failure && next < PRECACHE.length) {
+    while (!failure && next < needed.length) {
      try {
-      const asset = PRECACHE[next++];
+      const asset = needed[next++];
       const response = await reuseVerified(asset, previous) || await downloadVerified(asset);
       await cache.put(canonical(asset.path), response);
       ++loaded; bytes += asset.bytes;
@@ -196,20 +206,31 @@ async function installPackage() {
   const results = await Promise.allSettled(Array.from({length: Math.min(4, PRECACHE.length)}, download));
   const failed = results.find(result => result.status === 'rejected');
   if (failed) {
-    if (!alreadyReady) await caches.delete(CACHE_NAME);
+    if (!repair && !alreadyReady) await caches.delete(CACHE_NAME);
     await reportInstallFailure(failed.reason, {loaded, bytes});
     throw failed.reason;
   }
   try {
     await cache.put(READY_URL, new Response(JSON.stringify({version: VERSION, files: PRECACHE.length}), {headers: {'Content-Type': 'application/json'}}));
   } catch (error) {
-    if (!alreadyReady) await caches.delete(CACHE_NAME);
+    if (!repair && !alreadyReady) await caches.delete(CACHE_NAME);
     await reportInstallFailure(error, {loaded, bytes});
     throw error;
   }
+  gameProfiles.delete(VERSION);
   await broadcast(summary('ready'));
 }
-self.addEventListener('install', event => event.waitUntil(installPackage().catch(async error => {
+let repairing;
+function repairShell() {
+  return repairing ??= installPackage(true).finally(() => { repairing = undefined; });
+}
+async function installWorker() {
+  await installPackage();
+  // A stranded old worker cannot complete its menu-gated update. Only
+  // skip the wait if no preceding verified release still exists.
+  if (self.registration.active && !(await completedPreviousCaches()).length) await self.skipWaiting();
+}
+self.addEventListener('install', event => event.waitUntil(installWorker().catch(async error => {
   // CacheStorage can reject before the first progress message. Surface that
   // precise early failure too; failed installs still reject and never activate.
   if (!installErrorReported) await reportInstallFailure(error);
@@ -299,6 +320,27 @@ self.addEventListener('message', event => {
     else event.source?.postMessage(message);
   })());
 });
+function recoveryPage() {
+  const html = `<!doctype html><html><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dune</title><style>body{background:#17100d;color:#ffd99b;font:17px/1.5 system-ui;
+  margin:15vh auto;padding:24px;max-width:26em}button{font:inherit;padding:12px 24px}</style>
+  <h1>Dune</h1><p>Для восстановления игры нужен интернет. Подключитесь к сети и повторите попытку.</p>
+  <button onclick="location.reload()">Повторить</button>
+  <script>if(!/^ru/i.test(navigator.language)){
+  document.querySelector('p').textContent='Connect to the internet to restore the game, then try again.';
+  document.querySelector('button').textContent='Try again';}
+  navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});</script></html>`;
+  return new Response(html, {status: 503, headers: {'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store'}});
+}
+async function shellAsset(asset, cache) {
+  const key = canonical(asset.path);
+  const cached = await cache.match(key);
+  if (cached) return cached;
+  const response = await downloadVerified(asset);
+  await cache.put(key, response.clone());
+  return response;
+}
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== SCOPE.origin) return;
@@ -310,8 +352,11 @@ self.addEventListener('fetch', event => {
       const state = await clientVersions(), version = state.clientVersions[event.clientId] || state.previousVersion || VERSION;
       const cache = await caches.open(CACHE_PREFIX + version);
       const name = url.pathname.slice(SCOPE.pathname.length);
+      const asset = ASSETS.get(url.pathname);
+      if (version === VERSION && asset) return shellAsset(asset, cache);
       const cached = await cache.match(canonical(name));
-      return cached || await localGameAsset(version, cache, name, event.clientId) || fetch(request);
+      return cached || await localGameAsset(version, cache, name, event.clientId) ||
+        new Response('File not in the installed release', {status: 404});
     })());
     return;
   }
@@ -323,11 +368,13 @@ self.addEventListener('fetch', event => {
   // Query-only release URLs and ?v module cache-busters map to the exact bytes
   // of this worker's coherent package, also at a GitHub project subpath.
   event.respondWith((async () => {
+    if (request.mode === 'navigate') {
+      try { await repairShell(); } catch { return recoveryPage(); }
+    }
     if (request.mode === 'navigate' && event.resultingClientId) {
       const state = await clientVersions();
       if (state.previousVersion) { state.clientVersions[event.resultingClientId] = VERSION; await storeClientVersions(state); }
     }
-    const cached = await (await caches.open(CACHE_NAME)).match(canonical(asset.path));
-    return cached || fetch(request);
+    return shellAsset(asset, await caches.open(CACHE_NAME));
   })());
 });

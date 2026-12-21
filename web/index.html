@@ -26,7 +26,7 @@
 #boot-progress{width:min(256px,70vw);height:8px;background:#242442;border:1px solid #9393b6;overflow:hidden}
 #boot-fill{display:block;height:100%;width:0;background:#00b600}
 .boot-indeterminate #boot-fill{width:32%;animation:boot-progress 1.3s ease-in-out infinite alternate}
-#launch #boot-retry{margin:0;padding:12px 24px;background:#9393b6;border:2px outset #ddd;color:#000;font:14px monospace;min-height:48px}
+#launch #boot-retry,#launch #boot-replace{margin:0;padding:12px 24px;background:#9393b6;border:2px outset #ddd;color:#000;font:14px monospace;min-height:48px}
 @media(max-height:420px){#launch{gap:12px}#launch .boot-logo{width:min(160px,42dvh);margin:0}}
 @keyframes boot-progress{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
 @media(prefers-reduced-motion:reduce){.boot-indeterminate #boot-fill{animation:none;width:100%;opacity:.5}}
@@ -37,7 +37,7 @@
 <h1 id="boot-label">LOADING DUNE</h1><canvas id="boot-heading" hidden aria-hidden="true"></canvas>
 <p id="boot-text">PREPARING GAME</p><canvas id="boot-bitmap" hidden aria-hidden="true"></canvas>
 <div id="boot-progress" class="boot-indeterminate" role="progressbar" aria-label="Original graphics"><span id="boot-fill"></span></div>
-<button id="boot-retry" hidden>TRY AGAIN</button><button id="start" hidden>Запустить игру</button><p id="status" class="boot-accessible"></p>
+<button id="boot-retry" hidden>TRY AGAIN</button><button id="boot-replace" hidden>CHOOSE ZIP</button><button id="start" hidden>Запустить игру</button><p id="status" class="boot-accessible"></p>
 </div>
 <main id="install-gate" hidden>
 <div>
@@ -83,7 +83,14 @@
  const set=value=>{if(!complete)text.textContent=value;};
  label.textContent=words.loading;retry.textContent=words.retry;set(words.catalogue);
  retry.addEventListener('click',()=>location.reload());
+ const replace=document.getElementById('boot-replace');
+ let canImport=false;
+ if(replace){
+  replace.textContent=russian?'ВЫБРАТЬ ZIP':'CHOOSE ZIP';
+  replace.addEventListener('click',()=>location.replace('./?package=replace'));
+ }
  const api=window.duneStartup={
+  allowImport(){canImport=true;},
   stylesReady(){
    if(styles)return styles;
    const links=[...document.querySelectorAll('link[data-ui-style]')];
@@ -111,7 +118,14 @@
    label.classList.remove('boot-accessible');text.classList.remove('boot-accessible');text.textContent='SEGA GENESIS · USA';
   },
   finish(){if(failed)return;complete=true;panel.dataset.readyMs=String(Math.round(window.performance?.now?.()||0));if(frame)cancelAnimationFrame(frame);frame=0;panel.hidden=true;},
-  fail(){if(complete)return;failed=true;panel.dataset.bootState='error';label.textContent=words.error;set(words.connection);bar.hidden=true;retry.hidden=false;},
+  fail(error){
+   if(complete)return;
+   failed=true;panel.dataset.bootState='error';label.textContent=words.error;
+   if(error?.message==='offline-reopen')set(russian?'ЗАКРОЙТЕ И СНОВА ОТКРОЙТЕ DUNE':'CLOSE AND REOPEN DUNE');
+   else set(canImport?(russian?'ПОВТОРИТЕ ИЛИ ВЫБЕРИТЕ DUNE SEGA.ZIP':'RETRY OR CHOOSE DUNE SEGA.ZIP'):words.connection);
+   bar.hidden=true;retry.hidden=false;
+   if(replace)replace.hidden=!canImport;
+  },
  };
  window.addEventListener('error',event=>{if(!complete&&(event.target?.tagName==='SCRIPT'||event.target?.tagName==='LINK'&&event.target.getAttribute('data-ui-style')!==null||event.filename?.includes('shell.js')))api.fail();},true);
 })();
